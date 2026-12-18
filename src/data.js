@@ -4,6 +4,7 @@ export const FIELDS={category:'Category',name:'Company',website:'Website',career
 const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const aliases={category:['company category','company type'],name:['company name','name','organization'],careers:['careers','career url','jobs url','apply link'],email:['email','contact email'],city:['city'],state:['state','province'],country:['country'],industry:['industry','sector'],size:['size'],status:['status','application status'],notes:['notes'],linkedin:['linkedin','linkedin profile'],appliedDate:['applied date'],followupDate:['follow up date'],description:['description'],companyStatus:['company status']};
 const lookup=new Map(Object.entries(FIELDS).flatMap(([k,v])=>[k,v,...(aliases[k]||[])].map(v=>[norm(v),k])));lookup.set('companyid','id');lookup.set('applicationid','applicationId');lookup.set('categoryid','category_id');lookup.set('applicationstatusid','application_status_id');
+export const guessImportField=header=>lookup.get(norm(header))||'';
 export function safeUrl(value){try{const s=String(value||'').trim();if(!s)return '';const u=new URL(/^[a-z][a-z0-9+.-]*:/i.test(s)?s:'https://'+s);return ['https:','http:'].includes(u.protocol)?u.href:'';}catch{return '';}}
 export const links=value=>String(value||'').split(/\s*\|\s*|\n/).map(safeUrl).filter(Boolean);
 export function identity(c){try{const host=new URL(safeUrl(c.website)).hostname.replace(/^www\./,'').toLowerCase();if(host)return 'host:'+host;}catch{}return 'name:'+norm(c.name);}
