@@ -1,50 +1,9 @@
-import { test } from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import { createRepository } from '../src/repository.js';
-
-function fakeClient(count, revisions = [0]) {
-  const state = { rpc: [], reads: 0, revisions: [...revisions] };
-  const rows = Array.from({ length: count }, (_, i) => ({ id: String(i).padStart(6, '0'), record: { id: String(i), name: `Company ${i}` } }));
-  return {
-    state,
-    async rpc(name, args) { state.rpc.push({ name, args }); return name === 'workspace_revision' ? { data: state.revisions.length > 1 ? state.revisions.shift() : state.revisions[0] } : { data: 9 }; },
-    from() {
-      let cursor = ''; const q = {
-        select: () => q, eq: () => q, order: () => q, limit: () => q,
-        gt: (_, value) => { cursor = value; return q; },
-        then(resolve) { state.reads++; resolve({ data: rows.filter(r => r.id > cursor).slice(0, 500) }); },
-      }; return q;
-    },
-  };
-}
-test('cloud reads fetch all 17,874 rows beyond the Supabase row limit', async () => {
-  const client = fakeClient(17874), repo = createRepository(client, 'alice');
-  assert.equal((await repo.loadCompanies()).length, 17874);
-  assert.equal(client.state.reads, 36);
-  assert.equal((await repo.loadCompanies()).length, 17874);
-  assert.equal(client.state.reads, 36, 'unchanged workspaces only check the revision');
-  await repo.saveCompanies([{ id: 'new' }]);
-  assert.deepEqual(client.state.rpc.at(-1).args, { p_rows: [{ id: 'new' }], p_replace: false, p_expected_revision: 0, p_user_id: 'alice' });
-});
-test('reads retry a snapshot changed during pagination', async () => {
-  const client = fakeClient(1001, [0, 1, 1, 1]), repo = createRepository(client, 'alice');
-  assert.equal((await repo.loadCompanies()).length, 1001);
-  assert.equal(client.state.reads, 6); assert.equal(repo.getRevision(), 1);
-});
-test('stale draft revisions are sent unchanged and database conflicts are actionable', async () => {
-  const client = fakeClient(1, [4]), repo = createRepository(client, 'alice');
-  await repo.loadCompanies();
-  client.rpc = async (_, args) => { assert.equal(args.p_expected_revision, 2); return { error: { message: 'WORKSPACE_CONFLICT' } }; };
-  await assert.rejects(repo.saveCompanies([], false, 2), /another device/);
-  assert.equal(repo.getRevision(), 4);
-});
-test('failed writes do not poison the queue and missing setup is explained', async () => {
-  const client = fakeClient(0), repo = createRepository(client, 'alice');
-  await assert.rejects(repo.saveCompanies([]), /Refresh/);
-  await repo.loadCompanies();
-  const rpc = client.rpc;
-  client.rpc = async () => ({ error: { code: 'PGRST202' } });
-  await assert.rejects(repo.saveCompanies([]), /SQL migration/);
-  client.rpc = rpc;
-  await repo.saveCompanies([]); assert.equal(repo.getRevision(), 9);
-});
+import {createRepository} from '../src/repository.js';
+function client(count=0){const state={calls:[],reads:0,fail:null};const records=Array.from({length:count},(_,i)=>({id:String(i).padStart(6,'0'),record:{id:String(i).padStart(6,'0'),name:'Company '+i,status:'Not applied',contacts:[],applications:[],updates:[],extra:{}}}));return{state,async rpc(name,args){state.calls.push({name,args});if(state.fail)return{error:state.fail};if(name==='directory_companies'){state.reads++;return{data:records.filter(r=>r.id>(args.p_after||'')).slice(0,500)};}return{data:null};}};}
+test('reads the shared directory in bounded pages with no workspace/state RPC',async()=>{const c=client(17874),repo=createRepository(c,'alice');assert.equal((await repo.loadCompanies()).length,17874);assert.equal(c.state.reads,36);assert.ok(c.state.calls.every(x=>x.name==='directory_companies'));});
+test('coalesces simultaneous refresh requests',async()=>{const c=client(1001),repo=createRepository(c,'alice');const[a,b]=await Promise.all([repo.loadCompanies(),repo.loadCompanies()]);assert.equal(a,b);assert.equal(c.state.reads,3);});
+test('ordinary saves use row versions and never put personal records inside an owned company copy',async()=>{const c=client(),repo=createRepository(c,'bob');await repo.saveCompanies([{id:'shared',ownerId:'alice',name:'Acme',applicationId:'app',applicationVersion:'2',companyVersion:'4',contactsVersion:'token',contacts:[],extra:{},status:'Applied',notes:'Mine',applications:[]}]);const call=c.state.calls.at(-1);assert.equal(call.name,'save_company_record');assert.equal(call.args.p_user_id,'bob');assert.equal(call.args.p_record.id,'shared');assert.equal(call.args.p_record.applications[0].notes,'Mine');assert.equal(call.args.p_record.sharedOwnerId,undefined);});
+test('conflicts are actionable, failed requests do not poison the queue, and deletes are versioned',async()=>{const c=client(),repo=createRepository(c,'alice');c.state.fail={message:'DATA_CONFLICT'};await assert.rejects(repo.saveCompanies([{id:'a',name:'Acme',contacts:[]}]),/changed on another device/);c.state.fail=null;await repo.deleteCompany('a','7');assert.deepEqual(c.state.calls.at(-1).args,{p_id:'a',p_version:7,p_user_id:'alice'});await repo.deleteApplication('app','3');assert.equal(c.state.calls.at(-1).name,'delete_application');});
+test('missing schema is explained',async()=>{const c=client(),repo=createRepository(c,'alice');c.state.fail={code:'PGRST202'};await assert.rejects(repo.loadCompanies(),/SQL migrations/);});

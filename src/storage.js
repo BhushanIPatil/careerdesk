@@ -1,36 +1,28 @@
-import { supabase } from './supabase';
-import { createRepository } from './repository';
+import {supabase} from './supabase';
+import {createRepository} from './repository';
+let repository,signedInUser;
+export function configureUser(userId){if(signedInUser!==userId){signedInUser=userId;repository=userId?createRepository(supabase,userId):null;}}
+export const loadCompanies=(...args)=>repository.loadCompanies(...args);
+export const loadLookups=(...args)=>repository.loadLookups(...args);
+export const loadDirectoryPage=(...args)=>repository.loadDirectoryPage(...args);
+export const peekDirectoryPage=(...args)=>repository.peekDirectoryPage(...args);
+export const loadDirectorySummary=(...args)=>repository.loadDirectorySummary(...args);
+export const loadAllDirectory=(...args)=>repository.loadAllDirectory(...args);
+export const loadPersonalCompanies=(...args)=>repository.loadPersonalCompanies(...args);
+export const invalidateCache=()=>repository?.invalidateCache();
+export const saveCompanies=(...args)=>repository.saveCompanies(...args);
+export const deleteCompany=(...args)=>repository.deleteCompany(...args);
+export const deleteApplication=(...args)=>repository.deleteApplication(...args);
 
-let repository;
-let workspaceUser;
-export function configureWorkspace(userId) {
-  if (workspaceUser !== userId) {
-    workspaceUser = userId;
-    repository = userId ? createRepository(supabase, userId) : null;
+export function subscribeToCompanies(userId,onChange,onStatus){
+  let timer,connected=false;
+  const refresh=()=>{invalidateCache();clearTimeout(timer);timer=setTimeout(onChange,900);};
+  let channel=supabase.channel(`records:${userId}`).on('postgres_changes',{event:'*',schema:'public',table:'companies'},refresh);
+  for(const table of ['applications','contacts','references','profiles']){
+    // Private deletes are reconciled on reconnect or manual refresh; do not expose
+    // unfiltered private DELETE streams.
+    for(const event of ['INSERT','UPDATE'])channel=channel.on('postgres_changes',{event,schema:'public',table,filter:`${table==='profiles'?'id':'user_id'}=eq.${userId}`},refresh);
   }
-}
-export const loadCompanies = (...args) => repository.loadCompanies(...args);
-export const saveCompanies = (...args) => repository.saveCompanies(...args);
-export const deleteCompany = (...args) => repository.deleteCompany(...args);
-export const getRevision = () => repository?.getRevision() ?? null;
-
-export function subscribeToCompanies(userId, onChange, onStatus) {
-  let timer;
-  const refresh = () => { clearTimeout(timer); timer = setTimeout(onChange, 400); };
-  const channel = supabase.channel(`workspace:${userId}`)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'workspaces', filter: `user_id=eq.${userId}` }, refresh)
-    .subscribe(status => {
-      onStatus(status === 'SUBSCRIBED' ? 'Live updates connected' : 'Reconnecting live updates');
-      if (status === 'SUBSCRIBED') refresh();
-    });
-  const focus = () => { if (document.visibilityState === 'visible') refresh(); };
-  window.addEventListener('online', refresh);
-  document.addEventListener('visibilitychange', focus);
-  const interval = setInterval(focus, 60000);
-  return () => {
-    clearTimeout(timer); clearInterval(interval);
-    window.removeEventListener('online', refresh);
-    document.removeEventListener('visibilitychange', focus);
-    supabase.removeChannel(channel);
-  };
+  channel.subscribe(status=>{onStatus(status==='SUBSCRIBED'?'Live updates connected':'Reconnecting live updates');if(status==='SUBSCRIBED'){if(connected)refresh();connected=true;}});
+  return()=>{clearTimeout(timer);supabase.removeChannel(channel);};
 }

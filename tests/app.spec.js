@@ -21,12 +21,12 @@ test('complete directory, application, contact, export and restore workflow',asy
  await dialog.getByRole('button',{name:'Contacts (0)'}).click();await dialog.getByRole('button',{name:'Add contact',exact:true}).click();
  await dialog.getByLabel('Name',{exact:true}).fill('Ria Test');await dialog.getByLabel('Role',{exact:true}).fill('Recruiter');await dialog.getByLabel('Email',{exact:true}).fill('ria@example.com');
  await dialog.getByLabel('LinkedIn URL',{exact:true}).fill('https://linkedin.com/in/ria-test');await dialog.getByLabel('Phone',{exact:true}).fill('+91 9999999999');await dialog.getByRole('button',{name:'Keep contact'}).click();
- await dialog.getByRole('button',{name:'Save company'}).click();await expect(dialog).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Save company'}).click();await expect(dialog).toHaveCount(0,{timeout:30000});
  await page.reload();await expect(page.locator('.metric').first()).toContainText('17,875');
  await page.getByRole('button',{name:/^Companies/}).click();await page.getByLabel('Search companies').fill('Orbit Labs Test');await expect(page.locator('tbody tr')).toHaveCount(1);
  await expect(page.locator('tbody')).toContainText('Interview');await expect(page.locator('tbody')).toContainText('1 person');
  await page.screenshot({path:testInfo.outputPath('career-desk-directory.png'),fullPage:true});
- await page.getByRole('button',{name:'Export',exact:true}).click();const excelPromise=page.waitForEvent('download');await page.getByRole('button',{name:/Excel workbook/}).click();const excel=await excelPromise;const excelPath=await excel.path();const wb=XLSX.read(await fs.readFile(excelPath),{type:'buffer'});expect(wb.SheetNames).toEqual(['Companies','Contacts']);expect(XLSX.utils.sheet_to_json(wb.Sheets.Contacts)[0].Name).toBe('Ria Test');
+ await page.getByRole('button',{name:'Export',exact:true}).click();const excelPromise=page.waitForEvent('download');await page.getByRole('button',{name:/Excel workbook/}).click();const excel=await excelPromise;const excelPath=await excel.path();const wb=XLSX.read(await fs.readFile(excelPath),{type:'buffer'});expect(wb.SheetNames).toEqual(['Companies','Contacts','Applications']);expect(XLSX.utils.sheet_to_json(wb.Sheets.Contacts)[0].Name).toBe('Ria Test');
  expect(XLSX.utils.sheet_to_json(wb.Sheets.Contacts)[0].Phone).toBe('+91 9999999999');
  await page.getByRole('button',{name:'Export',exact:true}).click();const pdfPromise=page.waitForEvent('download');await page.getByRole('button',{name:/PDF report/}).click();const pdf=await pdfPromise;expect((await fs.readFile(await pdf.path())).subarray(0,4).toString()).toBe('%PDF');
  await page.getByRole('button',{name:/^Contacts/}).click();await expect(page.locator('tbody')).toContainText('Ria Test');await page.getByRole('button',{name:'Edit contact Ria Test'}).click();

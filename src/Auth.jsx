@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { BriefcaseBusiness, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { LoaderCircle, ShieldCheck } from 'lucide-react';
 import { configured, supabase } from './supabase';
 import App from './App';
-import { configureWorkspace } from './storage';
+import { configureUser } from './storage';
 
 function AuthCard({ children }) {
-  return <div className="auth-page"><section className="auth-card"><div className="auth-brand"><BriefcaseBusiness size={28}/> careerdesk.</div>{children}<p className="auth-foot"><ShieldCheck size={16}/> Your companies. Your connections. One private workspace.</p></section></div>;
+  return <div className="auth-page"><section className="auth-card"><div className="auth-brand"><img src="/careerdesk-logo-v2.png" alt="" width={44} height={44}/> careerdesk.</div>{children}<p className="auth-foot"><ShieldCheck size={16}/> A shared company directory. Your personal job search.</p></section></div>;
 }
 
 export default function Auth() {
@@ -13,13 +13,14 @@ export default function Auth() {
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState(location.pathname === '/reset-password' ? 'reset' : 'signin');
   const [email, setEmail] = useState(''), [password, setPassword] = useState('');
+  const [name,setName] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
   useEffect(() => {
     if (!configured) { setLoading(false); return; }
     let active = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
       if (!active) return;
-      configureWorkspace(next?.user.id);
+      configureUser(next?.user.id);
       setSession(next); setLoading(false);
       if (event === 'PASSWORD_RECOVERY') setMode('reset');
       if (event === 'SIGNED_OUT') { setMode('signin'); setPassword(''); }
@@ -27,14 +28,14 @@ export default function Auth() {
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
       if (error) setError(error.message);
-      configureWorkspace(data.session?.user.id);
+      configureUser(data.session?.user.id);
       setSession(data.session); setLoading(false);
     }).catch(e => { if (active) { setError(e.message); setLoading(false); } });
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  if (!configured) return <AuthCard><h1>Connect your workspace</h1><p>Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in your environment, then restart the development server or redeploy.</p><p>Run the SQL migration in Supabase first. The README includes the complete setup steps.</p></AuthCard>;
-  if (loading) return <AuthCard><LoaderCircle className="spin"/> Opening your workspace…</AuthCard>;
+  if (!configured) return <AuthCard><h1>Connect CareerDesk</h1><p>Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in your environment, then restart the development server or redeploy.</p><p>Run the SQL migrations in Supabase first. The README includes the complete setup steps.</p></AuthCard>;
+  if (loading) return <AuthCard><LoaderCircle className="spin"/> Signing you in…</AuthCard>;
 
   async function signOut() {
     setBusy(true); setError('');
@@ -59,7 +60,8 @@ export default function Auth() {
         if (result.error) throw result.error;
         setMessage('If an account exists for that email, a password-reset link has been sent.');
       } else if (mode === 'signup') {
-        result = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+        if(!name.trim())throw Error('Please enter your full name.');
+        result = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin,data:{full_name:name.trim()} } });
         if (result.error) throw result.error;
         setMessage('Check your email to confirm your account, then sign in.'); setPassword('');
       } else {
@@ -76,6 +78,7 @@ export default function Auth() {
   function switchMode(next) { setMode(next); setError(''); setMessage(''); setPassword(''); }
   return <AuthCard><h1>{title}</h1><p>Manage your job search and pick up where you left off, on any device.</p>
     <form className="auth-form" onSubmit={submit}>
+      {mode==='signup'&&<label className="field"><span>Full name</span><input autoComplete="name" required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>}
       {!changing && <label className="field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)}/></label>}
       {!forgot && <label className="field"><span>{changing ? 'New password' : 'Password'}</span><input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={mode === 'signin' ? undefined : 8} value={password} onChange={e => setPassword(e.target.value)}/></label>}
       {error && <p className="error-box" role="alert">{error}</p>}{message && <p className="auth-message" role="status">{message}</p>}

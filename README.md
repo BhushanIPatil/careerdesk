@@ -1,21 +1,44 @@
-# Career Desk — Supabase + Vercel
+# CareerDesk — React, Supabase, and Vercel
 
-Your existing React + Vite Career Desk app, with an authenticated Supabase backend. The original directory, dashboard, application pipeline, contact editor, Excel/CSV import, Excel/PDF exports, and JSON backups are preserved. The bundled starter workbook contains your 17,874-company directory.
+CareerDesk is a multi-user company directory and personal job-search tracker. Company details are shared with signed-in users; only their creator can edit or archive them. Applications, contacts, references, account contact details belong to their respective users.
 
-## 1. Create the Supabase backend
+Latest changes: [categories, roles, statuses, and audit fields](SCHEMA_CHANGES.md). Builds, tests, and migration execution are manual for this update.
 
-1. Create a Supabase project.
-2. Open **SQL Editor → New query**. Paste and run the entire file `supabase/migrations/202612180001_career_desk.sql` once. Alternatively, apply it with the Supabase CLI migration workflow. Do not rerun the initial migration against an already initialized database.
-3. Under **Authentication → Providers**, enable Email authentication. Keep email confirmation enabled. Set a minimum password length of at least 8 characters.
-4. Under **Authentication → URL Configuration**, set **Site URL** to your final Vercel URL, for example `https://career-desk.vercel.app`. Add these exact redirect URLs:
-   - `https://career-desk.vercel.app`
-   - `https://career-desk.vercel.app/reset-password`
-   - `http://localhost:5173`
-   - `http://localhost:5173/reset-password`
-5. Copy your **Project URL** and **publishable key** from Supabase's project connection/API settings. A legacy `anon` key also works. You do not need to provide a database password, service-role key, or Supabase secret key to this frontend.
-6. Configure an SMTP provider in Supabase Auth for reliable confirmation/password-reset emails in production. Supabase's default email sender has delivery restrictions and limits; test both confirmation and password reset before sharing the app.
+Read [NORMALIZED_SCHEMA.md](NORMALIZED_SCHEMA.md) for the current tables, privacy rules, profile pictures, migration details, and the explanation of why the former workspace/state tables were removed. [USER_GUIDE.md](USER_GUIDE.md) covers everyday use; [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md) explains the technologies and credentials.
 
-The migration creates private `companies` and `workspaces` tables, owner-only read policies, authenticated transactional save/delete functions, and a Realtime publication entry for workspace revisions. If live notifications are disabled in your project, enable `workspaces` under the `supabase_realtime` publication. Polling every 60 seconds and refreshing when the tab becomes visible also reconcile missed events.
+## Current data model
+
+| Business table | Purpose |
+| --- | --- |
+| `profiles` | Own name, synchronized login email, phone, and private avatar file path |
+| `roles` | Manually added roles referenced by profiles.role_id |
+| `company_categories` | Company types referenced by companies.category_id |
+| `application_statuses` | Status labels referenced by applications.application_status_id |
+| `companies` | Shared company fields, creator, edit version, and archive status |
+| `applications` | Multiple private applications per user/company, including status, dates, notes, and extra imported fields |
+| `contacts` | Private company contacts |
+| `references` | Private referrals/references |
+
+Imports use stateless bounded requests; there are no active import bookkeeping or company history tables. Images live in the private Supabase Storage bucket `profile-pictures`. Supabase Auth manages login credentials in its own system tables.
+
+There is no active `workspaces` or `directory_state` table. The upgrade keeps former records in an unexposed recovery schema; the running application uses the normalized tables above.
+
+## 1. Configure Supabase
+
+1. Create or open your Supabase project.
+2. Apply SQL files in `supabase/migrations` in filename order. On an existing database, apply only pending files. The latest file is `202612180006_categories_roles_status_audit.sql`; apply earlier pending files first.
+3. If you use the linked Supabase CLI, run:
+
+   ```powershell
+   npx supabase db push --remote
+   ```
+
+4. If you apply migrations manually in SQL Editor, run each file once and keep CLI migration history consistent before switching workflows. Do not reset a live database or rerun the initial create-table migration.
+5. Enable Email authentication. Keep confirmation enabled and set appropriate password rules; the registration form requires at least eight characters.
+6. Set the Auth Site URL to your deployed origin. Add that origin and its `/reset-password` URL to the allowed redirect URLs. For local development, also allow `http://localhost:5173` and `http://localhost:5173/reset-password`.
+7. Configure production authentication email delivery in Supabase's SMTP settings and verify confirmation/password-reset links.
+
+The migrations set database permissions, profile email synchronization, the private picture bucket, and Storage policies. Keep the new schema and matching frontend deployment together. Pause edits/imports during the schema upgrade and keep a backup first.
 
 ## 2. Run locally
 
@@ -23,54 +46,55 @@ Requires Node.js 22 or later.
 
 ```powershell
 npm ci
-Copy-Item .env.example .env.local
 ```
 
-Fill `.env.local` locally:
+Set these values in a local `.env` or `.env.local` file if not already configured:
 
 ```dotenv
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
 ```
+
+Then run:
 
 ```powershell
 npm run dev -- --host localhost
 ```
 
-Open `http://localhost:5173`. Create an account, confirm the email, and sign in. Missing environment settings show a setup screen instead of an unusable workspace. Database/network errors show a retry action.
-
-These two Vite variables are public connection settings and are included in the browser bundle. Account access is enforced by Supabase Auth and database policies. Never put a service-role key, secret key, database password, or SMTP password in any `VITE_` variable. `.env*` files are gitignored except `.env.example`.
+Open `http://localhost:5173`, create an account, confirm the email if enabled, and sign in. Restart the development server after changing environment values.
 
 ## 3. Deploy manually to Vercel
 
-1. Upload this project to your own Git repository, then import it in Vercel. Use this folder as the project root.
-2. Choose **Vite** as the framework. Install command: `npm ci`. Build command: `npm run build`. Output directory: `dist`. Choose Node.js 22 or later.
-3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the deployment environment. Set them separately for Preview deployments if you use those. Vite embeds values at build time: redeploy after any environment change.
-4. Deploy. `vercel.json` provides SPA routing (including password-reset links) and security headers.
-5. Update Supabase's Site URL and redirect allowlist to the actual deployed URL as described above. Add custom-domain URLs too if you use one. Only allow preview URLs that you trust.
-6. Sign in on two devices with the **same account**. A saved edit, contact, import, or deletion should appear in the other device's open workspace.
+1. Push the project to your Git repository and import it in Vercel.
+2. Choose Vite, Node.js 22 or later, install command `npm ci`, build command `npm run build`, and output directory `dist`.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the target Vercel environment before building.
+4. Deploy. `vercel.json` provides SPA routing, including the reset-password page, and response security headers.
+5. Update Supabase Auth's Site URL/redirect allowlist to the actual deployed URL, including any custom domain. Redeploy after changing Vite environment values.
 
-You can also deploy from this folder with the Vercel CLI. A static `dist` build still needs the environment variables set before building, plus an initialized Supabase project. This project has not been published and contains no real credentials.
+Both application variables are public browser connection settings. Never put a service-role key, `sb_secret_` key, database password, access token, or SMTP password in frontend code or a `VITE_` variable. Local `.env` files are gitignored, but files previously committed remain tracked until removed from Git tracking.
 
-## Import and migration
+## Import, export, and backup
 
-- **Excel/CSV:** Click Import Excel, select the worksheet, review the preview, and confirm. Unknown columns are preserved in Source data. Matching companies are enriched while existing notes, application status, and contacts are retained. Exports include a separate Contacts worksheet; importing that workbook restores its contacts too.
-- **Bundled directory:** On an empty dashboard, click Load company list, review, then import. The workbook is a source directory bundled with the frontend; your personal account data is never written into it.
-- **Original local app:** In the old app/browser, choose Data & backups → Download full backup. In this app, sign in, then choose Restore backup and select that JSON file. **Restore replaces the signed-in account's cloud data on every device.** Download a current backup first if needed. Excel import is a merge alternative.
-- **Exports:** Download Excel for spreadsheets, PDF for a report, or full JSON for a complete restore.
-- The frontend accepts spreadsheets up to 40 MB and at most 100,000 rows, and backups up to 100 MB. The backend accepts at most 100,000 records per save. Actual Supabase request/statement limits still apply to very large workspaces. Imports and restores use one transaction: a failed operation does not leave a partial import or an emptied workspace. Split an oversized spreadsheet into smaller merge imports if your project's limits reject it; keep a large restore as one operation.
+- Import `.xlsx`, `.xls`, or `.csv`, choose the company worksheet, review the preview, and confirm. The bundled directory contains 17,874 companies.
+- Matching company imports enrich missing fields while keeping existing personal edits. Creator-only company editing is enforced in the database. Unknown columns stay in private application extra fields.
+- Large imports use row- and byte-bounded batches, shrink timed-out requests, and split transaction timeouts into smaller requests. Every confirmed batch is saved. Cancellation or a later failure keeps earlier confirmed batches; refresh and retry safely.
+- A backup restore merges records. It does not delete records missing from the backup or replace another user's data. Version-1 JSON backups remain supported; version-2 includes multiple applications.
+- Excel exports contain Companies, Contacts, and Applications sheets; references are marked in the Contacts Type column. PDF provides a readable report. JSON is the most complete backup for additional private fields.
+- Spreadsheets are limited to 40 MB and 100,000 rows per import; JSON backup files to 100 MB. The uploader also bounds individual bundles and requests. Hosted Supabase resource limits still apply.
 
-## Data model and synchronization
+## Profiles and pictures
 
-Each company is stored as one JSONB record scoped to the authenticated user's ID, preserving the original spreadsheet columns, nested contacts, and existing backup format. IDs are text so backups from the original app remain compatible. The database primary key is `(user_id, id)`; two accounts can safely import the same IDs. Account deletion cascades to its company records and revision row.
+Users manages the current user's display name, phone, email display, and photo. `profiles.email` is synchronized from Auth and read-only in the form. Other users' full profiles are not exposed. A company creator's display name is used as contribution attribution.
 
-Reads use keyset pagination in 500-row pages, so a large directory is not truncated by Supabase's usual response row limit. A workspace revision is checked before and after loading; changed snapshots are retried. Unchanged workspaces reuse the in-memory snapshot after a small revision check.
+Pictures are JPEG/PNG/WebP files of at most 5 MB. They are stored under the user's ID in a private bucket; `profiles.avatar_path` stores the path. The app displays them through temporary signed links. Do not publish those links. JSON backups do not contain image files.
 
-Writes lock the user's revision row and compare the revision from the loaded workspace or opened editor. A stale editor or restore is rejected, preserving unsaved changes for review. Refresh and reopen the company/import before trying again. Any change anywhere in the same workspace can invalidate an open editor; this conservative check prevents silent overwrites. Each import/restore emits one revision update for Realtime, rather than one event per company.
+## Synchronization and edit safety
 
-An internet connection is required. The app does not queue offline writes. A browser stores the login session; company data lives in Supabase and is held in memory while signed in. Sign out on shared devices. Signing out clears the local session on that device, leaving other signed-in devices active.
+Realtime listens to actual company changes and owner-filtered private inserts/updates. Private deletions are reconciled on other devices by periodic refresh; the current device refreshes immediately. Visible tabs also refresh approximately once a minute and after reconnecting.
 
-Direct table mutations are intentionally revoked from browser roles. If you add another client, use the supplied RPCs and keep the same revision rules. The RPCs obtain ownership from `auth.uid()` and verify the expected user ID to prevent queued work from being applied after an account switch.
+Company/application row versions and private collection checks reject stale saves. There is no global directory revision counter or per-user workspace snapshot. An internet connection is required; offline edits are not queued.
+
+Archiving a company hides it from the active directory while preserving every user's existing private history. Application deletion affects only the current user's application and keeps company contacts and references.
 
 ## Verification
 
@@ -80,11 +104,6 @@ npm run test:e2e
 npm run build
 ```
 
-- Node tests cover import/merge/backup behavior and paginated cloud reads.
-- Database integration tests execute the actual migration in an embedded PostgreSQL engine (PGlite): full 17,874-row imports, account isolation, anonymous/direct-write denial, forged ownership, stale edits, and rollback of invalid restores.
-- Browser tests use Chrome and a simulated Supabase HTTP/WebSocket service. They cover login/signup/reset UI, session persistence, two independent device contexts, live changes, stale drafts, setup errors, and the complete directory/contact/import/export/restore workflow.
-- These tests do not validate your hosted project's credentials, SMTP delivery, publication configuration, or deployed redirects. After configuring Supabase, verify email confirmation, a password-reset email link, and two-device syncing against the real project.
+Database tests execute the actual migration chain in an embedded PostgreSQL engine and simulate Storage tables/policies. They cover data conversion, profile privacy/email sync, private images, creator-only changes, separate application/contact/reference/update ownership, multiple applications, stale edits, bounded imports, and receipt retries. Historical migration tests remain to validate earlier upgrades.
 
-Documentation: [Supabase password authentication](https://supabase.com/docs/guides/auth/passwords), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes).
-#   c a r e e r d e s k  
- 
+Browser tests simulate Supabase HTTP/WebSocket services and cover the complete directory workflow, two-user privacy, profile pictures, references, multiple applications, private updates, authentication, imports, exports, and phone layouts. They do not verify your hosted database capacity, Storage service, SMTP delivery, or deployment configuration. Check those against your Supabase project after migration and deployment.
