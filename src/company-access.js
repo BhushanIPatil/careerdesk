@@ -1,13 +1,23 @@
 import {identity} from './data.js';
-export const PERSONAL_FIELDS=['status','application_status_id','priority','role','appliedDate','followupDate','followup','notes','extra'];
+export const PERSONAL_FIELDS=['status','application_status_id','priority','role','appliedDate','followupDate','followup','notes','extra','methods'];
 export const canEditCompany=(company,userId)=>company.ownerId===undefined||company.ownerId===userId;
 export const personalBackup=(companies,userId)=>companies.filter(c=>canEditCompany(c,userId)||c.trackingId||c.applications?.length||c.contacts?.length);
 
 export function chooseApplication(company,application){
-  const empty={role:'',status:'Not applied',application_status_id:'',priority:'Normal',appliedDate:'',followupDate:'',followup:'',notes:'',extra:{}};
+  const empty={role:'',status:'Not applied',application_status_id:'',priority:'Normal',appliedDate:'',followupDate:'',followup:'',notes:'',extra:{},methods:[]};
   return {...company,...empty,...Object.fromEntries(PERSONAL_FIELDS.filter(k=>application?.[k]!==undefined).map(k=>[k,application[k]])),applicationId:application?.id||'',applicationVersion:application?.version||''};
 }
 export const newApplication=company=>chooseApplication(company,{id:crypto.randomUUID(),version:''});
+
+export function companyApplications(company){
+  const rows=[...(company.applications||[])];
+  if(company.applicationId){
+    const index=rows.findIndex(application=>application.id===company.applicationId);
+    const selected={...(index>=0?rows[index]:{}),id:company.applicationId,version:company.applicationVersion||'',...Object.fromEntries(PERSONAL_FIELDS.filter(key=>company[key]!==undefined).map(key=>[key,company[key]]))};
+    if(index<0)rows.push(selected);else rows[index]=selected;
+  }
+  return rows;
+}
 
 export function switchApplication(company,application){
   const apps=[...(company.applications||[])];
@@ -19,7 +29,7 @@ export function switchApplication(company,application){
 
 export function prepareCompanyRecord(company,{restore=false}={}){
   const {contributorName,ownerId,sourceId,trackingId,createdAt,updatedAt,deletedAt,applications,importApplications,updates,...record}=company;
-  const hasApplication=Boolean(company.applicationId||company.role||company.notes||company.appliedDate||company.followupDate||company.followup||Object.keys(company.extra||{}).length||(company.status&&company.status!=='Not applied'));
+  const hasApplication=Boolean(company.methods?.length||company.applicationId||company.role||company.notes||company.appliedDate||company.followupDate||company.followup||Object.keys(company.extra||{}).length||(company.status&&company.status!=='Not applied'));
   const selected={id:company.applicationId||'',version:company.applicationVersion||'',...Object.fromEntries(PERSONAL_FIELDS.filter(k=>company[k]!==undefined).map(k=>[k,company[k]]))};
   let appRows=importApplications?.length?importApplications:[...(applications||[])];
   if(!restore&&!importApplications?.length&&hasApplication){const index=appRows.findIndex(a=>a.id===selected.id);if(index<0)appRows.push(selected);else appRows[index]=selected;}

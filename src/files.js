@@ -1,13 +1,14 @@
 import * as XLSX from 'xlsx';
 import {FIELDS,matrixToCompanies} from './data';
+import {parseApplicationMethods} from './application-methods';
 export async function readWorkbook(file){if(file.size>40*1024*1024)throw Error('Please choose a file smaller than 40 MB.');return XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});}
 export function readCompanies(wb,sheet){const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sheet],{header:1,defval:'',raw:false});if(matrix.length>100001)throw Error('Please import at most 100,000 rows at a time.');return matrixToCompanies(matrix);}
 export function attachContacts(wb,companies){
  const byId=new Map(companies.map(c=>[c.id,c])),byName=new Map(companies.map(c=>[c.name,c]));
  const contactSheet=wb.SheetNames.find(n=>n.toLowerCase()==='contacts');
- if(contactSheet){for(const r of XLSX.utils.sheet_to_json(wb.Sheets[contactSheet],{defval:'',raw:false})){const c=byId.get(r['Company ID'])||byName.get(r.Company);if(c&&r.Name)c.contacts.push({id:String(r['Contact ID']||crypto.randomUUID()),kind:String(r.Type||'contact').toLowerCase()==='reference'?'reference':'contact',name:String(r.Name),role:String(r.Role||''),email:String(r.Email||''),phone:String(r.Phone||''),linkedin:String(r.LinkedIn||''),notes:String(r.Notes||'')});}}
+ if(contactSheet){for(const r of XLSX.utils.sheet_to_json(wb.Sheets[contactSheet],{defval:'',raw:false})){const c=byId.get(r['Company ID'])||byName.get(r.Company);if(c&&r.Name)c.contacts.push({id:String(r['Contact ID']||crypto.randomUUID()),kind:['reference','linkedin'].includes(String(r.Type||'contact').trim().toLowerCase())?String(r.Type).trim().toLowerCase():'contact',name:String(r.Name),role:String(r.Role||''),email:String(r.Email||''),phone:String(r.Phone||''),linkedin:String(r.LinkedIn||''),notes:String(r.Notes||'')});}}
  const apps=wb.SheetNames.find(n=>n.toLowerCase()==='applications');
- if(apps){for(const r of XLSX.utils.sheet_to_json(wb.Sheets[apps],{defval:'',raw:false})){const c=byId.get(r['Company ID'])||byName.get(r.Company);if(!c)continue;c.importApplications??=[];c.importApplications.push({id:String(r['Application ID']||crypto.randomUUID()),role:String(r.Role||''),status:String(r.Status||'Not applied'),application_status_id:String(r['Application Status ID']||''),priority:String(r.Priority||'Normal'),appliedDate:String(r['Applied date']||''),followupDate:String(r['Follow-up date']||''),followup:String(r['Follow-up action']||''),notes:String(r.Notes||''),extra:{}});}}
+ if(apps){for(const r of XLSX.utils.sheet_to_json(wb.Sheets[apps],{defval:'',raw:false})){const c=byId.get(r['Company ID'])||byName.get(r.Company);if(!c)continue;c.importApplications??=[];c.importApplications.push({id:String(r['Application ID']||crypto.randomUUID()),role:String(r.Role||''),status:String(r.Status||'Not applied'),application_status_id:String(r['Application Status ID']||''),priority:String(r.Priority||'Normal'),appliedDate:String(r['Applied date']||''),followupDate:String(r['Follow-up date']||''),followup:String(r['Follow-up action']||''),notes:String(r.Notes||''),extra:{},...(r.Methods?{methods:parseApplicationMethods(r.Methods)}:{})});}}
 
 }
 // aoa_to_sheet writes strings as text cells, never as formulas. Preserve exact values.
@@ -18,7 +19,7 @@ export function exportExcel(rows){
  const ws=XLSX.utils.aoa_to_sheet(matrix);ws['!cols']=matrix[0].map(()=>({wch:30}));ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,'Companies');
  const contacts=[['Company ID','Company','Contact ID','Type','Name','Role','Email','Phone','LinkedIn','Notes'],...rows.flatMap(c=>(c.contacts||[]).map(p=>[c.id,c.name,p.id,p.kind||'contact',p.name,p.role,p.email,p.phone,p.linkedin,p.notes].map(v=>clean(v||''))))];
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(contacts),'Contacts');
- const applications=[['Company ID','Company','Application ID','Role','Status','Application Status ID','Priority','Applied date','Follow-up date','Follow-up action','Notes'],...rows.flatMap(c=>(c.applications||[]).map(a=>[c.id,c.name,a.id,a.role,a.status,a.application_status_id||'',a.priority,a.appliedDate,a.followupDate,a.followup,a.notes].map(v=>v||'')))];
+ const applications=[['Company ID','Company','Application ID','Role','Status','Application Status ID','Priority','Applied date','Follow-up date','Follow-up action','Notes','Methods'],...rows.flatMap(c=>(c.applications||[]).map(a=>[c.id,c.name,a.id,a.role,a.status,a.application_status_id||'',a.priority,a.appliedDate,a.followupDate,a.followup,a.notes,JSON.stringify(a.methods||[])].map(v=>v||'')))];
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(applications),'Applications');
  XLSX.writeFile(wb,'career-desk-'+new Date().toISOString().slice(0,10)+'.xlsx');
 }

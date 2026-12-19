@@ -1,5 +1,5 @@
 import React,{useMemo,useRef,useState} from 'react';
-import {ArrowLeft,FileSpreadsheet,LoaderCircle,Upload} from 'lucide-react';
+import {FileSpreadsheet,LoaderCircle,Upload} from 'lucide-react';
 import {readWorkbook} from './files';
 import {IMPORT_FIELDS,mapImportRows,readImportSheet,suggestBinding} from './import-mapping';
 
@@ -24,7 +24,6 @@ export default function ImportCompanies({initialImport,onImport,onCancel}){
   }
   const disabled=reading||importing;
   return <section className="panel import-page">
-    <button type="button" className="text-button" disabled={disabled} onClick={onCancel}><ArrowLeft size={16}/>Back to companies</button>
     <section className="import-upload"><FileSpreadsheet size={30}/><div><h2>1. Upload your spreadsheet</h2><p>Choose an Excel or CSV file, then match its columns to company fields.</p></div><button type="button" className="button secondary" disabled={disabled} onClick={()=>input.current.click()}><Upload size={16}/>{source?'Choose another file':'Choose file'}</button><input ref={input} type="file" accept=".xlsx,.xls,.csv" hidden onChange={event=>{chooseFile(event.target.files[0]);event.target.value='';}}/></section>
     {reading&&<p className="import-reading" role="status"><LoaderCircle size={17} className="spin"/>Reading spreadsheet…</p>}
     {error&&<p className="error-box" role="alert">{error}</p>}

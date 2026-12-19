@@ -1,10 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ArrowLeft,Check,ChevronLeft,ChevronRight,LoaderCircle,Plus,Search} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,LoaderCircle,Plus,Search} from 'lucide-react';
 import {loadDirectoryPage} from './storage';
 import {newApplication} from './company-access';
+import CareerEmailsField from './CareerEmailsField';
+import {normalizeCareerEmails} from './company-emails';
+import ApplicationMethods from './ApplicationMethods';
 
 const today=()=>{const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;};
-const newCompany=()=>({id:crypto.randomUUID(),name:'',website:'',city:'',country:'',industry:'',category_id:'',category:'',contacts:[],applications:[],extra:{}});
+const newCompany=()=>({id:crypto.randomUUID(),name:'',website:'',email:'',address:'',careerEmails:'',city:'',country:'',industry:'',category_id:'',category:'',contacts:[],applications:[],extra:{}});
 
 export default function AddApplication({lookups,onSave,onCancel}){
   const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(1);
@@ -13,7 +16,7 @@ export default function AddApplication({lookups,onSave,onCancel}){
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const applicationId=useRef(crypto.randomUUID());
   const statuses=lookups.application_statuses;
-  const [fields,setFields]=useState(()=>({role:'',status:statuses.find(s=>s.name==='Applied')?.name||statuses[0]?.name||'Applied',priority:'Normal',appliedDate:today(),followupDate:'',followup:'',notes:''}));
+  const [fields,setFields]=useState(()=>({role:'',status:statuses.find(s=>s.name==='Applied')?.name||statuses[0]?.name||'Applied',priority:'Normal',appliedDate:today(),followupDate:'',followup:'',notes:'',methods:[]}));
   useEffect(()=>{const timer=setTimeout(()=>{setQuery(search.trim());setPage(1);},300);return()=>clearTimeout(timer);},[search]);
   useEffect(()=>{
     if(creating||company)return;
@@ -32,11 +35,10 @@ export default function AddApplication({lookups,onSave,onCancel}){
     if(!status){setError('Choose an application status.');return;}
     setSaving(true);
     try{
-      await onSave({...newApplication({...base,name:base.name.trim()}),...fields,applicationId:applicationId.current,application_status_id:status.id});
+      await onSave({...newApplication({...base,name:base.name.trim(),careerEmails:creating?normalizeCareerEmails(base.careerEmails):base.careerEmails}),...fields,applicationId:applicationId.current,application_status_id:status.id});
     }catch(e){setError(e.message||'Could not save the application.');setSaving(false);}
   }
   return <section className="panel application-entry">
-    <button type="button" className="text-button" disabled={saving} onClick={onCancel}><ArrowLeft size={16}/>Back to applications</button>
     <form onSubmit={submit}>
       <fieldset disabled={saving} className="application-entry-fields">
         <div className="application-company-step"><h2>1. Choose a company</h2>
@@ -57,7 +59,7 @@ export default function AddApplication({lookups,onSave,onCancel}){
             <div className="form-grid">
               <label className="field"><span>Company name</span><input required maxLength={300} value={newRecord.name} onChange={e=>setNewRecord({...newRecord,name:e.target.value})}/></label>
               <label className="field"><span>Website</span><input value={newRecord.website} placeholder="https://example.com" onChange={e=>setNewRecord({...newRecord,website:e.target.value})}/></label>
-              <label className="field"><span>Category</span><select value={newRecord.category_id} onChange={e=>setNewRecord({...newRecord,category_id:e.target.value,category:lookups.categories.find(c=>c.id===e.target.value)?.name||''})}><option value="">Uncategorized</option>{lookups.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+<label className="field"><span>Company email</span><input type="email" value={newRecord.email} onChange={event=>setNewRecord({...newRecord,email:event.target.value})}/></label><label className="field span-2"><span>Company address</span><textarea rows={3} value={newRecord.address} onChange={event=>setNewRecord({...newRecord,address:event.target.value})}/></label><CareerEmailsField value={newRecord.careerEmails} onChange={value=>setNewRecord({...newRecord,careerEmails:value})}/><label className="field"><span>Category</span><select value={newRecord.category_id} onChange={e=>setNewRecord({...newRecord,category_id:e.target.value,category:lookups.categories.find(c=>c.id===e.target.value)?.name||''})}><option value="">Uncategorized</option>{lookups.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
               {['industry','city','country'].map(key=><label className="field" key={key}><span>{key[0].toUpperCase()+key.slice(1)}</span><input value={newRecord[key]} onChange={e=>setNewRecord({...newRecord,[key]:e.target.value})}/></label>)}
             </div>
           </>}
@@ -72,6 +74,7 @@ export default function AddApplication({lookups,onSave,onCancel}){
             <label className="field"><span>Follow-up action</span><input value={fields.followup} onChange={e=>change('followup',e.target.value)}/></label>
             <label className="field span-2"><span>My notes</span><textarea rows={4} value={fields.notes} onChange={e=>change('notes',e.target.value)}/></label>
           </div>
+          <ApplicationMethods value={fields.methods} onChange={value=>change('methods',value)} disabled={saving}/>
         </div>}
       </fieldset>
       {error&&<p role="alert" className="error-box">{error}</p>}
