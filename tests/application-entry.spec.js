@@ -1,0 +1,51 @@
+import {test,expect} from '@playwright/test';
+import {mockCloud} from './cloud-fixture';
+
+test('LinkedIn applications, editable default role and saving an unfinished contact across tabs',async({context,page})=>{
+  test.setTimeout(45000);
+  const state=await mockCloud(context);
+  await context.route('**/rest/v1/rpc/directory_summary',route=>route.fulfill({json:{companyCount:state.companies.size,applicationCount:state.applications.size,statusCounts:{},contactCount:state.contacts.size,referenceCount:state.references.size,dueCount:0,dueRows:[],countries:[],countryTotals:[]}}));
+  await context.route('**/rest/v1/rpc/directory_page',route=>{
+    const query=route.request().postDataJSON().p_query||{};
+    const rows=[...state.companies.values()].filter(company=>!query.ids||query.ids.includes(company.id)).map(company=>{
+      const applications=[...state.applications.values()].filter(app=>app.company_id===company.id);
+      const contacts=[...state.contacts.values(),...state.references.values()].filter(person=>person.company_id===company.id);
+      const application=applications.at(-1);
+      return {status:'Not applied',priority:'Normal',notes:'',extra:{},...application,...company,contacts,applications,applicationId:application?.id||'',applicationVersion:application?.version||''};
+    });
+    return route.fulfill({json:{rows,total:rows.length}});
+  });
+  await page.goto('/');
+  await page.getByLabel('Email address').fill('owner@example.com');
+  await page.getByLabel('Password',{exact:true}).fill('test-password');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByRole('button',{name:'Applications',exact:true}).click();
+  await page.getByRole('button',{name:'Add application',exact:true}).click();
+  await page.getByRole('button',{name:'Add a company',exact:true}).click();
+  await page.getByLabel('Company',{exact:true}).fill('Entry regression company');
+  await expect(page.getByLabel('Role / job title')).toHaveValue('Software Engineer');
+  await page.getByLabel('Role / job title').fill('Backend Engineer');
+  await page.getByRole('button',{name:'Add method',exact:true}).click();
+  await page.getByRole('combobox',{name:'Method 1',exact:true}).selectOption({label:'LinkedIn'});
+  await page.getByLabel('Profile / conversation URL').fill('https://linkedin.com/jobs/view/123');
+  await page.getByRole('button',{name:'Save application',exact:true}).click();
+  await expect.poll(()=>state.applications.size).toBe(1);
+  expect([...state.applications.values()][0]).toMatchObject({role:'Backend Engineer',methods:[expect.objectContaining({type:'linkedin_apply'})]});
+  await page.getByRole('button',{name:'Companies',exact:true}).click();
+  await page.getByRole('button',{name:'View Entry regression company',exact:true}).click();
+  await page.getByRole('button',{name:'Applications (1)',exact:true}).click();
+  await page.getByRole('button',{name:'Add application',exact:true}).click();
+  await expect(page.getByLabel('Role / job title')).toHaveValue('Software Engineer');
+  await page.getByRole('button',{name:'Contacts (0)',exact:true}).click();
+  await page.getByRole('button',{name:'Add contact',exact:true}).click();
+  await page.getByLabel('Name',{exact:true}).fill('Pending recruiter');
+  await page.getByLabel('URL / number').fill('+91 0123456789');
+  await page.getByRole('button',{name:'details',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Save company',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name:'Contacts (0)',exact:true}).click();
+  await expect(page.getByLabel('Name',{exact:true})).toHaveValue('Pending recruiter');
+  await page.getByRole('button',{name:'Save company',exact:true}).click();
+  await expect.poll(()=>state.contacts.size).toBe(1);
+  expect([...state.contacts.values()][0]).toMatchObject({name:'Pending recruiter',phone:'+91 0123456789'});
+  await expect(page.getByText('Company and contacts saved.',{exact:true})).toBeVisible();
+});

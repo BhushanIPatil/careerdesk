@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Check,ChevronLeft,ChevronRight,LoaderCircle,Plus,Search} from 'lucide-react';
 import {loadDirectoryPage} from './storage';
 import {newApplication} from './company-access';
-import CareerEmailsField from './CareerEmailsField';
+import CompanyDetails from './CompanyDetails';
 import {normalizeCareerEmails} from './company-emails';
 import ApplicationMethods from './ApplicationMethods';
 
@@ -16,7 +16,7 @@ export default function AddApplication({lookups,onSave,onCancel}){
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const applicationId=useRef(crypto.randomUUID());
   const statuses=lookups.application_statuses;
-  const [fields,setFields]=useState(()=>({role:'',status:statuses.find(s=>s.name==='Applied')?.name||statuses[0]?.name||'Applied',priority:'Normal',appliedDate:today(),followupDate:'',followup:'',notes:'',methods:[]}));
+  const [fields,setFields]=useState(()=>({role:'Software Engineer',status:statuses.find(s=>s.name==='Applied')?.name||statuses[0]?.name||'Applied',priority:'Normal',appliedDate:today(),followupDate:'',followup:'',notes:'',extra:{},methods:[]}));
   useEffect(()=>{const timer=setTimeout(()=>{setQuery(search.trim());setPage(1);},300);return()=>clearTimeout(timer);},[search]);
   useEffect(()=>{
     if(creating||company)return;
@@ -56,23 +56,16 @@ export default function AddApplication({lookups,onSave,onCancel}){
           {company&&!creating&&<div className="application-selected-company"><div><strong>{company.name}</strong><small>{[company.website,company.city,company.country].filter(Boolean).join(' · ')}</small></div><button type="button" className="text-button" onClick={()=>setCompany(null)}>Change company</button></div>}
           {creating&&<>
             <div className="section-inline"><p className="muted">The company will be shared with all members.</p><button type="button" className="text-button" onClick={()=>setCreating(false)}>Select an existing company</button></div>
-            <div className="form-grid">
-              <label className="field"><span>Company name</span><input required maxLength={300} value={newRecord.name} onChange={e=>setNewRecord({...newRecord,name:e.target.value})}/></label>
-              <label className="field"><span>Website</span><input value={newRecord.website} placeholder="https://example.com" onChange={e=>setNewRecord({...newRecord,website:e.target.value})}/></label>
-<label className="field"><span>Company email</span><input type="email" value={newRecord.email} onChange={event=>setNewRecord({...newRecord,email:event.target.value})}/></label><label className="field span-2"><span>Company address</span><textarea rows={3} value={newRecord.address} onChange={event=>setNewRecord({...newRecord,address:event.target.value})}/></label><CareerEmailsField value={newRecord.careerEmails} onChange={value=>setNewRecord({...newRecord,careerEmails:value})}/><label className="field"><span>Category</span><select value={newRecord.category_id} onChange={e=>setNewRecord({...newRecord,category_id:e.target.value,category:lookups.categories.find(c=>c.id===e.target.value)?.name||''})}><option value="">Uncategorized</option>{lookups.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-              {['industry','city','country'].map(key=><label className="field" key={key}><span>{key[0].toUpperCase()+key.slice(1)}</span><input value={newRecord[key]} onChange={e=>setNewRecord({...newRecord,[key]:e.target.value})}/></label>)}
-            </div>
+            <CompanyDetails company={newRecord} editable onChange={setNewRecord}/>
           </>}
         </div>
         {(creating||company)&&<div className="application-details-step"><h2>2. Application details</h2><p className="muted">Your application details are private to your account.</p>
           <div className="form-grid">
-            <label className="field"><span>Role / job title</span><input required value={fields.role} onChange={e=>change('role',e.target.value)}/></label>
+            <label className="field"><span>Role / job title</span><input value={fields.role} onChange={e=>change('role',e.target.value)}/></label>
             <label className="field"><span>Application status</span><select value={fields.status} onChange={e=>change('status',e.target.value)}>{statuses.map(status=><option key={status.id} value={status.name}>{status.name}</option>)}</select></label>
-            <label className="field"><span>Priority</span><select value={fields.priority} onChange={e=>change('priority',e.target.value)}>{['Normal','High','Low'].map(value=><option key={value}>{value}</option>)}</select></label>
             <label className="field"><span>Applied date</span><input type="date" value={fields.appliedDate} onChange={e=>change('appliedDate',e.target.value)}/></label>
-            <label className="field"><span>Follow-up date</span><input type="date" value={fields.followupDate} onChange={e=>change('followupDate',e.target.value)}/></label>
-            <label className="field"><span>Follow-up action</span><input value={fields.followup} onChange={e=>change('followup',e.target.value)}/></label>
-            <label className="field span-2"><span>My notes</span><textarea rows={4} value={fields.notes} onChange={e=>change('notes',e.target.value)}/></label>
+            <label className="field span-2"><span>Job description</span><textarea rows={4} value={fields.extra.jobDescription||''} onChange={e=>change('extra',{...fields.extra,jobDescription:e.target.value})}/></label>
+            <label className="field span-2"><span>Preparation notes</span><textarea rows={4} value={fields.notes} onChange={e=>change('notes',e.target.value)}/></label>
           </div>
           <ApplicationMethods value={fields.methods} onChange={value=>change('methods',value)} disabled={saving}/>
         </div>}

@@ -1,4 +1,4 @@
-export const APPLICATION_METHODS={email:'Email',linkedin:'LinkedIn message',whatsapp:'WhatsApp message',call:'Phone call',career_site:'Career website',other:'Other'};
+export const APPLICATION_METHODS={email:'Email',linkedin:'LinkedIn message',linkedin_apply:'LinkedIn',whatsapp:'WhatsApp message',call:'Phone call',career_site:'Career website',other:'Other'};
 export function validateApplicationMethods(methods){
   if(!Array.isArray(methods)||methods.length>100)throw Error('Application methods must be a list of at most 100 entries.');
   const ids=new Set();

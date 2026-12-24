@@ -8,9 +8,7 @@ export default function ApplicationMethods({value=[],onChange,disabled=false}){
     {!value.length&&<p className="muted">No methods recorded.</p>}
     {value.map((method,index)=><div className="application-method-row" key={method.id}><div className="form-grid">
       <label className="field"><span>Method {index+1}</span><select disabled={disabled} value={method.type} onChange={event=>update(method.id,'type',event.target.value)}>{Object.entries(APPLICATION_METHODS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-      <label className="field"><span>{method.type==='email'?'Email address':method.type==='linkedin'?'Profile / conversation URL':['whatsapp','call'].includes(method.type)?'Phone number':method.type==='career_site'?'Application URL':'Reference'}</span><input disabled={disabled} type={['whatsapp','call'].includes(method.type)?'tel':'text'} maxLength={1000} value={method.reference} onChange={event=>update(method.id,'reference',event.target.value)}/></label>
-      <label className="field"><span>Date</span><input disabled={disabled} type="date" value={method.date} onChange={event=>update(method.id,'date',event.target.value)}/></label>
-      <label className="field"><span>Notes</span><textarea disabled={disabled} rows={2} maxLength={4000} value={method.notes} onChange={event=>update(method.id,'notes',event.target.value)}/></label>
+      <label className="field"><span>{method.type==='email'?'Email address':['linkedin','linkedin_apply'].includes(method.type)?'Profile / conversation URL':['whatsapp','call'].includes(method.type)?'Phone number':method.type==='career_site'?'Application URL':'Reference'}</span><input disabled={disabled} type={['whatsapp','call'].includes(method.type)?'tel':'text'} maxLength={1000} value={method.reference} onChange={event=>update(method.id,'reference',event.target.value)}/></label>
     </div><button type="button" className="icon" aria-label={`Remove method ${index+1}`} disabled={disabled} onClick={()=>onChange(value.filter(item=>item.id!==method.id))}><X size={17}/></button></div>)}
   </section>;
 }

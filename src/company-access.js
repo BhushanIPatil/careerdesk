@@ -7,7 +7,7 @@ export function chooseApplication(company,application){
   const empty={role:'',status:'Not applied',application_status_id:'',priority:'Normal',appliedDate:'',followupDate:'',followup:'',notes:'',extra:{},methods:[]};
   return {...company,...empty,...Object.fromEntries(PERSONAL_FIELDS.filter(k=>application?.[k]!==undefined).map(k=>[k,application[k]])),applicationId:application?.id||'',applicationVersion:application?.version||''};
 }
-export const newApplication=company=>chooseApplication(company,{id:crypto.randomUUID(),version:''});
+export const newApplication=company=>chooseApplication(company,{id:crypto.randomUUID(),version:'',role:'Software Engineer'});
 
 export function companyApplications(company){
   const rows=[...(company.applications||[])];
