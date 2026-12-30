@@ -3,9 +3,11 @@ import { LoaderCircle, ShieldCheck } from 'lucide-react';
 import { configured, supabase } from './supabase';
 import App from './App';
 import { configureUser } from './storage';
+import PasswordField from './components/PasswordField';
+import {FormSkeleton} from './components/Skeleton';
 
 function AuthCard({ children }) {
-  return <div className="auth-page"><section className="auth-card"><div className="auth-brand"><img src="/careerdesk-logo-v2.png" alt="" width={44} height={44}/> careerdesk.</div>{children}<p className="auth-foot"><ShieldCheck size={16}/> A shared company directory. Your personal job search.</p></section></div>;
+  return <div className="auth-page"><section className="auth-card"><div className="auth-brand"><img src="/careerdesk-logo-v2.png" alt="" width={44} height={44}/> careerdesk.</div>{children}<p className="auth-foot"><ShieldCheck size={16}/> Your private company directory and personal job search.</p></section></div>;
 }
 
 export default function Auth() {
@@ -13,8 +15,7 @@ export default function Auth() {
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState(location.pathname === '/reset-password' ? 'reset' : 'signin');
   const [email, setEmail] = useState(''), [password, setPassword] = useState('');
-  const [name,setName] = useState('');
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
   useEffect(() => {
     if (!configured) { setLoading(false); return; }
     let active = true;
@@ -35,7 +36,7 @@ export default function Auth() {
   }, []);
 
   if (!configured) return <AuthCard><h1>Connect CareerDesk</h1><p>Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in your environment, then restart the development server or redeploy.</p><p>Run the SQL migrations in Supabase first. The README includes the complete setup steps.</p></AuthCard>;
-  if (loading) return <AuthCard><LoaderCircle className="spin"/> Signing you in…</AuthCard>;
+  if (loading) return <AuthCard><FormSkeleton fields={2} label="Loading your session"/></AuthCard>;
 
   async function signOut() {
     setBusy(true); setError('');
@@ -48,22 +49,14 @@ export default function Auth() {
   if (session && mode !== 'reset') return <><App key={session.user.id} user={session.user} onSignOut={signOut}/>{error && <div className="auth-session-error" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}</>;
 
   async function submit(event) {
-    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    event.preventDefault(); setBusy(true); setError('');
     try {
       let result;
-      if (mode === 'reset' && session) {
+      if (mode === 'reset') {
+        if (!session) throw Error('Open a valid password-reset link or contact your administrator.');
         result = await supabase.auth.updateUser({ password });
         if (result.error) throw result.error;
         setPassword(''); setMode('signin'); history.replaceState(null, '', '/');
-      } else if (mode === 'forgot' || mode === 'reset') {
-        result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset-password` });
-        if (result.error) throw result.error;
-        setMessage('If an account exists for that email, a password-reset link has been sent.');
-      } else if (mode === 'signup') {
-        if(!name.trim())throw Error('Please enter your full name.');
-        result = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: location.origin,data:{full_name:name.trim()} } });
-        if (result.error) throw result.error;
-        setMessage('Check your email to confirm your account, then sign in.'); setPassword('');
       } else {
         result = await supabase.auth.signInWithPassword({ email, password });
         if (result.error) throw result.error;
@@ -72,18 +65,15 @@ export default function Auth() {
     } catch (e) { setError(e.message || 'Could not complete this request. Please try again.'); }
     finally { setBusy(false); }
   }
-  const changing = mode === 'reset' && session;
-  const forgot = mode === 'forgot' || (mode === 'reset' && !session);
-  const title = changing ? 'Choose a new password' : forgot ? 'Reset your password' : mode === 'signup' ? 'Start your next chapter' : 'Welcome back';
-  function switchMode(next) { setMode(next); setError(''); setMessage(''); setPassword(''); }
+  const changing = mode === 'reset' && Boolean(session);
+  const resetWithoutSession = mode === 'reset' && !session;
+  const title = mode === 'reset' ? 'Choose a new password' : 'Welcome back';
   return <AuthCard><h1>{title}</h1><p>Manage your job search and pick up where you left off, on any device.</p>
-    <form className="auth-form" onSubmit={submit}>
-      {mode==='signup'&&<label className="field"><span>Full name</span><input autoComplete="name" required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>}
+    {resetWithoutSession?<><p className="info-note" role="status">Open a valid password-reset link or contact your administrator.</p><button type="button" className="text-button" onClick={()=>{setMode('signin');setError('');setPassword('');history.replaceState(null,'','/');}}>Back to sign in</button></>:<form className="auth-form" onSubmit={submit}>
       {!changing && <label className="field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)}/></label>}
-      {!forgot && <label className="field"><span>{changing ? 'New password' : 'Password'}</span><input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={mode === 'signin' ? undefined : 8} value={password} onChange={e => setPassword(e.target.value)}/></label>}
-      {error && <p className="error-box" role="alert">{error}</p>}{message && <p className="auth-message" role="status">{message}</p>}
-      <button className="button primary" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin"/> : null}{changing ? 'Update password' : forgot ? 'Send reset link' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
-    </form>
-    {!changing && <div className="auth-actions"><button className="text-button" disabled={busy} onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}>{mode === 'signin' ? 'Create an account' : 'Back to sign in'}</button>{mode === 'signin' && <button className="text-button" disabled={busy} onClick={() => switchMode('forgot')}>Forgot password?</button>}</div>}
+      <PasswordField key={mode} label={changing?'New password':'Password'} autoComplete={changing?'new-password':'current-password'} required disabled={busy} minLength={changing?8:undefined} value={password} onChange={e=>setPassword(e.target.value)}/>
+      {error && <p className="error-box" role="alert">{error}</p>}
+      <button className="button primary" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin"/> : null}{changing ? 'Update password' : 'Sign in'}</button>
+    </form>}
   </AuthCard>;
 }

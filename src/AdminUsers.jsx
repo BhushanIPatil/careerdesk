@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ChevronLeft,ChevronRight,LoaderCircle,Search} from 'lucide-react';
+import {ChevronLeft,ChevronRight,Search} from 'lucide-react';
 import {supabase} from './supabase';
+import {TableSkeleton} from './components/Skeleton';
 
 export default function AdminUsers({refreshToken}){
   const [rows,setRows]=useState([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[pageSize,setPageSize]=useState(25);
@@ -26,7 +27,7 @@ export default function AdminUsers({refreshToken}){
   return <section className="panel admin-users">
     <div className="table-toolbar"><div className="search"><Search size={17}/><input aria-label="Search users" placeholder="Search name, email, phone, or role…" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="muted">{total.toLocaleString()} users</span></div>
     {error&&<p className="error-box" role="alert">{error}</p>}
-    {loading?<div className="empty" role="status"><LoaderCircle className="spin"/>Loading users…</div>:!error&&<>
+    {loading?<TableSkeleton columns={7} label="Loading users"/>:!error&&<>
       <div className="table-scroll"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>PHONE</th><th>ROLE</th><th>COMPANIES</th><th>JOINED</th><th>UPDATED</th></tr></thead><tbody>{rows.map(member=><tr key={member.id}><td><strong>{member.display_name}</strong></td><td>{member.email||'—'}</td><td>{member.phone||'—'}</td><td>{member.role_name}</td><td>{Number(member.company_count).toLocaleString()}</td><td>{new Date(member.created_at).toLocaleDateString()}</td><td>{new Date(member.updated_at).toLocaleDateString()}</td></tr>)}</tbody></table></div>
       {!rows.length&&<div className="empty">No matching users.</div>}
     </>}

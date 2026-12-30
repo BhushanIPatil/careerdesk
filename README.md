@@ -1,10 +1,10 @@
 # CareerDesk — React, Supabase, and Vercel
 
-CareerDesk is a multi-user company directory and personal job-search tracker. Company details are shared with signed-in users; only their creator can edit or archive them. Applications, contacts, references, account contact details belong to their respective users.
+CareerDesk is a personal company directory and job-search tracker. Only the user who adds a company can see, edit, or archive it. Contacts, references, applications, and application statuses are stored together on that user's company record.
 
-Latest changes: [categories, roles, statuses, and audit fields](SCHEMA_CHANGES.md). Builds, tests, and migration execution are manual for this update.
+Latest changes: [private companies and consolidated storage](PRIVATE_COMPANIES.md).
 
-Read [NORMALIZED_SCHEMA.md](NORMALIZED_SCHEMA.md) for the current tables, privacy rules, profile pictures, migration details, and the explanation of why the former workspace/state tables were removed. [USER_GUIDE.md](USER_GUIDE.md) covers everyday use; [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md) explains the technologies and credentials.
+Read [PRIVATE_COMPANIES.md](PRIVATE_COMPANIES.md) for the current storage model and migration instructions. [NORMALIZED_SCHEMA.md](NORMALIZED_SCHEMA.md) describes the historical normalized schema. [USER_GUIDE.md](USER_GUIDE.md) covers everyday use; [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md) explains the technologies and credentials.
 
 ## Current data model
 
@@ -12,21 +12,18 @@ Read [NORMALIZED_SCHEMA.md](NORMALIZED_SCHEMA.md) for the current tables, privac
 | --- | --- |
 | `profiles` | Own name, synchronized login email, phone, and private avatar file path |
 | `roles` | Manually added roles referenced by profiles.role_id |
-| `company_categories` | Company types referenced by companies.category_id |
-| `application_statuses` | Status labels referenced by applications.application_status_id |
-| `companies` | Shared company fields, creator, edit version, and archive status |
-| `applications` | Multiple private applications per user/company, including status, dates, notes, and extra imported fields |
-| `contacts` | Private company contacts |
-| `references` | Private referrals/references |
+| `companies` | Owner-only company details and category, contacts/references/applications JSON arrays, current application status, edit version, and archive status |
 
 Imports use stateless bounded requests; there are no active import bookkeeping or company history tables. Images live in the private Supabase Storage bucket `profile-pictures`. Supabase Auth manages login credentials in its own system tables.
 
-There is no active `workspaces` or `directory_state` table. The upgrade keeps former records in an unexposed recovery schema; the running application uses the normalized tables above.
+Company categories and application status dropdowns are hardcoded in `src/company-options.js`. There are no category/status lookup tables or lookup API requests. Matching fixed SQL options validate saves, and existing labels remain stored on company records.
+
+There is no active CareerDesk `workspaces` or `directory_state` table. Former applications, contacts, and references tables are retained in a restricted recovery schema. The independent project workspace has its own tables.
 
 ## 1. Configure Supabase
 
 1. Create or open your Supabase project.
-2. Apply SQL files in `supabase/migrations` in filename order. On an existing database, apply only pending files. The latest file is `202612180006_categories_roles_status_audit.sql`; apply earlier pending files first.
+2. Apply SQL files in `supabase/migrations` in filename order. On an existing database, apply only pending files. The latest file is `202612180015_hardcoded_company_options.sql`; apply earlier pending files first.
 3. If you use the linked Supabase CLI, run:
 
    ```powershell

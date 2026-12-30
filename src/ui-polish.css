@@ -1,0 +1,173 @@
+/* Surface and accent refinements retain the existing neutral / green theme. */
+:root {
+  --accent-blue: #2563b2;
+  --accent-blue-soft: #edf4ff;
+  --accent-violet: #7350b1;
+  --accent-violet-soft: #f3effc;
+  --accent-amber: #96600c;
+  --accent-amber-soft: #fff5df;
+  --surface-shadow: 0 2px 5px #20212404, 0 8px 24px #20212403;
+}
+.panel, .metric, .kanban-card { box-shadow: var(--surface-shadow); }
+.metric, .role-dashboard-metric {
+  --card-accent: var(--accent-blue);
+  --card-tint: var(--accent-blue-soft);
+  border-top: 2px solid var(--card-accent);
+}
+.metric:nth-child(4n+2), .role-dashboard-metric:nth-child(4n+2) { --card-accent: var(--accent-violet); --card-tint: var(--accent-violet-soft); }
+.metric:nth-child(4n+3), .role-dashboard-metric:nth-child(4n+3) { --card-accent: var(--accent-amber); --card-tint: var(--accent-amber-soft); }
+.metric:nth-child(4n+4), .role-dashboard-metric:nth-child(4n+4) { --card-accent: var(--green); --card-tint: var(--mint); }
+.role-dashboard-metric .role-dashboard-metric-top, .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.role-dashboard-metric-top > span:first-child { color: var(--text-secondary); font-size: 13px; font-weight: 500; }
+.role-dashboard-metric .metric-icon, .metric-top > svg {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px;
+  color: var(--card-accent); background: var(--card-tint);
+}
+.metric-top > svg { padding: 8px; }
+.role-dashboard-metric > strong { font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; letter-spacing: -.6px; }
+.panel-heading > svg { color: var(--accent-blue); }
+.data-card > .soft-icon { background: var(--accent-blue-soft); color: var(--accent-blue); }
+.data-card:nth-child(2n) > .soft-icon { background: var(--accent-violet-soft); color: var(--accent-violet); }
+.journey-icon { color: var(--accent-violet); background: var(--accent-violet-soft); }
+.journey-icon.j1 { color: var(--accent-blue); background: var(--accent-blue-soft); }
+.journey-icon.j2 { color: var(--accent-amber); background: var(--accent-amber-soft); }
+.journey-icon.j3 { color: var(--green); background: var(--mint); }
+
+.button { min-height: 36px; padding: 8px 13px; border-radius: 8px; transition: background .16s, border-color .16s, box-shadow .16s; }
+.button.primary { box-shadow: 0 2px 4px #1b5e421a; }
+.button.primary:hover:not(:disabled) { background: #154f37; box-shadow: 0 3px 8px #1b5e4226; }
+.button.secondary { color: #315d8b; background: #f4f8ff; border-color: #dce6f4; }
+.button.secondary:hover:not(:disabled) { background: #eaf2ff; border-color: #bdcfe9; }
+.button.danger { color: #b3261e; background: #fff1f0; border-color: #f1d4d0; box-shadow: none; }
+.button.danger:hover:not(:disabled) { background: #fce3e0; }
+.icon:hover:not(:disabled) { color: var(--accent-blue); background: var(--accent-blue-soft); }
+.icon.danger:hover:not(:disabled) { color: #b3261e; background: #fff1f0; }
+.button svg, .text-button svg { flex-shrink: 0; }
+.button:disabled { box-shadow: none; }
+
+/* Page-level actions share the title row; table toolbars hold search and filters. */
+.page-heading { align-items: center; flex-wrap: wrap; gap: 12px 20px; }
+.page-heading-title { flex: 1 1 240px; align-items: center; }
+.page-heading > .heading-actions {
+  width: auto; display: flex; align-items: center; justify-content: flex-end;
+  flex-wrap: wrap; gap: 8px; padding: 0; margin-left: auto;
+}
+.page-heading > .heading-actions:empty { display: none; }
+.workspace-heading-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.work-space .table-toolbar { justify-content: flex-start; }
+.work-space .table-toolbar > input { width: min(100%,400px); flex: 0 1 400px; }
+.work-space .table-toolbar > .muted { margin-left: auto; }
+
+@media(max-width:550px) {
+  .page-heading-title { flex-basis: 100%; }
+  .page-heading > .heading-actions { justify-content: flex-start; margin-left: 0; }
+  .page-heading > .heading-actions .button { flex: 0 0 auto; }
+  .work-space .table-toolbar > input { flex: 1 1 160px; }
+}
+
+.table-toolbar { padding: 15px 20px; gap: 12px; }
+.table-toolbar > select, .work-space .table-toolbar > input {
+  min-width: 0; min-height: 36px; border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 10px; background: #fff; color: var(--ink); font-size: 13px;
+}
+.search { border-radius: 8px; background: #fafbfc; }
+.search input { height: 36px; font-size: 13px; }
+.search > svg { flex-shrink: 0; color: var(--accent-blue); }
+th { padding: 11px 16px; color: #566478; background: #f7f9fc; letter-spacing: .55px; }
+td { padding: 12px 16px; }
+tbody tr { transition: background .15s; }
+tbody tr:hover { background: #f7faf9; }
+tbody tr:focus-within { background: #f1f6fb; }
+tbody tr:has(input[type=checkbox]:checked) { background: #edf4ff; }
+.badge { border-radius: 6px; padding: 4px 8px; }
+.company-verified-label { color: #166741; background: #e7f4eb; }
+.role-dashboard .role-dashboard-statuses { gap: 8px; }
+.role-dashboard-statuses > span { padding: 5px 10px; border-radius: 6px; font-size: 12px; background: var(--mint); color: var(--green); }
+.role-dashboard td > strong + a { display: block; margin-top: 3px; }
+
+/* Compact labels and controls keep related fields together. */
+.form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 16px; align-items: start; }
+.field { gap: 5px; font-size: 12px; line-height: 1.5; }
+.field input, .field select, .field textarea, .career-email-row input {
+  min-height: 36px; padding: 7px 10px; border-radius: 7px; font-size: 13px; line-height: 1.5;
+  border-color: #dce1e5; transition: border-color .16s, box-shadow .16s;
+}
+.field textarea { min-height: 70px; }
+.field input:hover:not(:disabled), .field select:hover:not(:disabled), .field textarea:hover:not(:disabled) { border-color: #aab8b0; }
+.field input:focus, .field select:focus, .field textarea:focus, .career-email-row input:focus {
+  border-color: #53886c; outline: 2px solid #1b5e4224; outline-offset: 1px;
+}
+.password-field .password-visibility { width: 30px; height: 30px; }
+.field input:disabled, .field textarea:disabled, .field select:disabled { background: #f6f8f9; color: #5f6368; }
+.company-detail-sections { gap: 20px; }
+.company-detail-section h2 { font-size: 15px; margin-bottom: 12px; }
+.company-detail-section + .company-detail-section { padding-top: 18px; }
+.company-detail-sections .form-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+.company-detail-sections .company-information-grid { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+.application-entry-fields { gap: 22px; }
+.application-company-step h2, .application-details-step h2 { font-size: 16px; }
+.application-details-step { padding-top: 18px; gap: 12px; }
+.application-details-step > .form-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.application-details-step > .form-grid > .field { grid-column: span 2; }
+.application-details-step > .form-grid > .field:has(textarea) { grid-column: span 3; }
+.application-methods .section-inline { margin-bottom: 10px; }
+.application-methods h3 { font-size: 15px; }
+.application-method-row { padding: 12px; margin-top: 10px; background: #f9fafc; }
+.application-method-row > .icon { margin-top: 22px; }
+.application-entry-actions { margin-top: 20px; padding-top: 16px; }
+.company-create-page > header { padding: 20px 22px 0; }
+.company-create-page .field textarea, .company-details-modal .field textarea { min-height: 70px; }
+
+/* The body scrolls independently so dialog actions stay reachable. */
+.overlay { padding: 24px; background: #16251f66; backdrop-filter: blur(5px); }
+.modal { border: 1px solid #ffffffb3; border-radius: 14px; max-height: calc(100dvh - 48px); box-shadow: 0 24px 80px #14251e30, 0 4px 16px #14251e14; }
+.modal > header { padding: 17px 22px; gap: 14px; background: #fafcfb; flex-shrink: 0; }
+.modal h2 { font-size: 18px; font-weight: 600; letter-spacing: -.3px; }
+.modal > header > .icon { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.modal > form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.modal .modal-body { padding: 20px 22px; }
+.modal-footer { padding: 14px 22px; background: #fafcfb; }
+.modal-footer > div { flex-wrap: wrap; }
+.modal .modal-footer { justify-content: flex-end; }
+.modal.work-editor { overflow: hidden; }
+.modal .info-note { margin-bottom: 0; font-size: 12px !important; line-height: 1.5 !important; }
+.modal .detail-subtitle { margin: 10px 22px; font-size: 12px; }
+.modal .detail-tabs { padding: 0 22px; }
+.modal .field.span-2 { grid-column: span 1; }
+.modal:not(.wide) .form-grid { grid-template-columns: minmax(0,1fr); }
+.modal .work-permission-grid, .modal .work-checks { gap: 10px; }
+.modal .work-fields > .info-note { padding: 10px 12px; border-radius: 7px; background: #f5f7fa; }
+.modal .work-checks { padding: 4px 0; }
+.modal .work-toggle { font-size: 13px; }
+.work-toggle { min-width: 0; }
+.work-toggle > span { min-width: 0; overflow-wrap: anywhere; }
+/* Checkbox controls must not inherit text-field width, padding or height. */
+.field .work-toggle > input[type=checkbox] {
+  width: 16px; min-width: 16px; height: 16px; min-height: 16px;
+  flex: 0 0 16px; padding: 0; margin: 0; accent-color: var(--green);
+}
+.modal .work-role-picker .work-checks {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px 16px; padding: 4px 0;
+}
+.work-role-picker .work-toggle { align-items: flex-start; padding: 7px 0; }
+.field.work-role-picker .work-toggle > input[type=checkbox] { margin-top: 2px; }
+
+@media (max-width:650px) {
+  .form-grid, .modal .form-grid { grid-template-columns: minmax(0,1fr); }
+  .company-detail-sections .form-grid { grid-template-columns: minmax(0,1fr) !important; }
+  .application-details-step > .form-grid { grid-template-columns: minmax(0,1fr); }
+  .application-details-step > .form-grid > .field, .application-details-step > .form-grid > .field:has(textarea) { grid-column: span 1; }
+  .form-grid > .span-2, .modal .field.span-2 { grid-column: span 1; }
+  .overlay { padding: 12px; }
+  .modal { max-height: calc(100dvh - 24px); }
+  .modal > header, .modal .modal-body { padding: 16px; }
+  .modal-footer { padding: 12px 16px; flex-wrap: wrap; }
+  .modal .work-role-picker .work-checks { grid-template-columns: minmax(0,1fr); }
+  .table-toolbar .search { min-width: 0; max-width: none; flex-basis: 100%; }
+  .field input, .field select, .field textarea, .career-email-row input, .search input { font-size: 16px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .button, tbody tr, .field input, .field select, .field textarea { transition: none; }
+}

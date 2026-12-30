@@ -24,7 +24,7 @@ export function createRepository(client,userId){
   function check(error){
     if(!error)return;
     if(error.message?.includes('DATA_CONFLICT'))throw Error('This record changed on another device. Refresh the directory, reopen it, and review your unsaved changes before saving again.');
-    if(['PGRST202','42P01','42703'].includes(error.code))throw Error('Database setup is missing. Apply all pending SQL migrations, including 202612180007_directory_pagination.sql.');
+    if(['PGRST202','42P01','42703'].includes(error.code))throw Error('Database setup is missing. Apply all pending SQL migrations, including 202612180015_hardcoded_company_options.sql.');
     if(error.code==='57014')throw Error('The database timed out. Completed import batches remain saved. Refresh and retry the remaining records.');
     throw Error(error.message||'Could not reach Supabase. Check your connection and try again.');
   }
@@ -43,7 +43,6 @@ export function createRepository(client,userId){
       while(rows.length<total){const result=await fetchPage(pageArgs({scope},page++,500));total=result.total;rows.push(...result.rows);if(!result.rows.length)break;}
       return rows;
     });},
-    loadLookups(){return cached('lookups',{},async()=>{const{data,error}=await client.rpc('app_lookups');check(error);return data;});},
     loadCompanies(){
       if(loading)return loading;
       loading=serial(async()=>{

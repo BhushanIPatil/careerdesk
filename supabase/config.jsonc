@@ -449,6 +449,13 @@
     }
   },
 
+  "functions": {
+    "workspace-users": {
+      // The function validates the bearer token with Supabase Auth and checks
+      // workspace permissions before using the server-only service role.
+      "verify_jwt": false
+    }
+  },
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

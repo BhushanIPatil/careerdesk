@@ -1,3 +1,4 @@
+import {APPLICATION_STATUSES} from './company-options';
 import React,{useEffect,useRef,useState} from 'react';
 import {Check,ChevronLeft,ChevronRight,LoaderCircle,Plus,Search} from 'lucide-react';
 import {loadDirectoryPage} from './storage';
@@ -5,17 +6,18 @@ import {newApplication} from './company-access';
 import CompanyDetails from './CompanyDetails';
 import {normalizeCareerEmails} from './company-emails';
 import ApplicationMethods from './ApplicationMethods';
+import {ListSkeleton} from './components/Skeleton';
 
 const today=()=>{const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;};
 const newCompany=()=>({id:crypto.randomUUID(),name:'',website:'',email:'',address:'',careerEmails:'',city:'',country:'',industry:'',category_id:'',category:'',contacts:[],applications:[],extra:{}});
 
-export default function AddApplication({lookups,onSave,onCancel}){
+export default function AddApplication({onSave,onCancel}){
   const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(1);
   const [rows,setRows]=useState([]),[total,setTotal]=useState(0),[loading,setLoading]=useState(true),[searchError,setSearchError]=useState('');
   const [company,setCompany]=useState(null),[creating,setCreating]=useState(false),[newRecord,setNewRecord]=useState(newCompany);
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const applicationId=useRef(crypto.randomUUID());
-  const statuses=lookups.application_statuses;
+  const statuses=APPLICATION_STATUSES;
   const [fields,setFields]=useState(()=>({role:'Software Engineer',status:statuses.find(s=>s.name==='Applied')?.name||statuses[0]?.name||'Applied',priority:'Normal',appliedDate:today(),followupDate:'',followup:'',notes:'',extra:{},methods:[]}));
   useEffect(()=>{const timer=setTimeout(()=>{setQuery(search.trim());setPage(1);},300);return()=>clearTimeout(timer);},[search]);
   useEffect(()=>{
@@ -44,7 +46,7 @@ export default function AddApplication({lookups,onSave,onCancel}){
         <div className="application-company-step"><h2>1. Choose a company</h2>
           {!creating&&!company&&<>
             <div className="search"><Search size={17}/><input aria-label="Find a company for your application" placeholder="Search companies…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
-            {loading?<p className="application-search-status" role="status"><LoaderCircle className="spin" size={17}/>Finding companies…</p>:<>
+            {loading?<ListSkeleton count={5} label="Finding companies"/>:<>
               {searchError?<p className="error-box" role="alert">{searchError}</p>:<>
                 <div className="application-company-options">{rows.map(row=><button type="button" key={row.id} onClick={()=>{setCompany(row);setError('');}}><strong>{row.name}</strong><small>{[row.website,row.city,row.country].filter(Boolean).join(' · ')||'Company details'}</small></button>)}</div>
                 {!rows.length&&<p className="muted">No companies found. You can add the company below.</p>}
@@ -55,17 +57,17 @@ export default function AddApplication({lookups,onSave,onCancel}){
           </>}
           {company&&!creating&&<div className="application-selected-company"><div><strong>{company.name}</strong><small>{[company.website,company.city,company.country].filter(Boolean).join(' · ')}</small></div><button type="button" className="text-button" onClick={()=>setCompany(null)}>Change company</button></div>}
           {creating&&<>
-            <div className="section-inline"><p className="muted">The company will be shared with all members.</p><button type="button" className="text-button" onClick={()=>setCreating(false)}>Select an existing company</button></div>
+            <div className="section-inline"><p className="muted">The company will be saved only to your account.</p><button type="button" className="text-button" onClick={()=>setCreating(false)}>Select an existing company</button></div>
             <CompanyDetails company={newRecord} editable onChange={setNewRecord}/>
           </>}
         </div>
-        {(creating||company)&&<div className="application-details-step"><h2>2. Application details</h2><p className="muted">Your application details are private to your account.</p>
+        {(creating||company)&&<div className="application-details-step"><h2>2. Application details</h2>
           <div className="form-grid">
             <label className="field"><span>Role / job title</span><input value={fields.role} onChange={e=>change('role',e.target.value)}/></label>
             <label className="field"><span>Application status</span><select value={fields.status} onChange={e=>change('status',e.target.value)}>{statuses.map(status=><option key={status.id} value={status.name}>{status.name}</option>)}</select></label>
             <label className="field"><span>Applied date</span><input type="date" value={fields.appliedDate} onChange={e=>change('appliedDate',e.target.value)}/></label>
-            <label className="field span-2"><span>Job description</span><textarea rows={4} value={fields.extra.jobDescription||''} onChange={e=>change('extra',{...fields.extra,jobDescription:e.target.value})}/></label>
-            <label className="field span-2"><span>Preparation notes</span><textarea rows={4} value={fields.notes} onChange={e=>change('notes',e.target.value)}/></label>
+            <label className="field"><span>Job description</span><textarea rows={3} value={fields.extra.jobDescription||''} onChange={e=>change('extra',{...fields.extra,jobDescription:e.target.value})}/></label>
+            <label className="field"><span>Preparation notes</span><textarea rows={3} value={fields.notes} onChange={e=>change('notes',e.target.value)}/></label>
           </div>
           <ApplicationMethods value={fields.methods} onChange={value=>change('methods',value)} disabled={saving}/>
         </div>}

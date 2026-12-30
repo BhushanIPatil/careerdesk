@@ -1,7 +1,7 @@
 import {identity} from './data.js';
 export const PERSONAL_FIELDS=['status','application_status_id','priority','role','appliedDate','followupDate','followup','notes','extra','methods'];
 export const canEditCompany=(company,userId)=>company.ownerId===undefined||company.ownerId===userId;
-export const personalBackup=(companies,userId)=>companies.filter(c=>canEditCompany(c,userId)||c.trackingId||c.applications?.length||c.contacts?.length);
+export const personalBackup=(companies,userId)=>companies.filter(c=>canEditCompany(c,userId));
 
 export function chooseApplication(company,application){
   const empty={role:'',status:'Not applied',application_status_id:'',priority:'Normal',appliedDate:'',followupDate:'',followup:'',notes:'',extra:{},methods:[]};
@@ -38,12 +38,13 @@ export function prepareCompanyRecord(company,{restore=false}={}){
 }
 
 export function matchBackupRecords(existing,records,userId){
+  existing=existing.filter(c=>canEditCompany(c,userId));
   const byId=new Map(existing.map(c=>[c.id,c]));
   const grouped=new Map();for(const c of existing){const key=identity(c);const list=grouped.get(key)||[];list.push(c);grouped.set(key,list);}
   return records.map(record=>{
     const candidates=grouped.get(identity(record))||[];
     const match=byId.get(record.id)||byId.get(`${record.ownerId||userId}:${record.sourceId||record.id}`)||candidates.find(c=>canEditCompany(c,userId))||candidates[0];
-    if(!match)return record;
+    if(!match)return record.ownerId&&record.ownerId!==userId?{...record,id:crypto.randomUUID(),ownerId:userId,companyVersion:'',contactsVersion:'',applicationsVersion:''}:record;
     const next={...match,...record,id:match.id,ownerId:match.ownerId,companyVersion:match.companyVersion};
     // Version-1 backups had one application flattened into each company.
     if(!Array.isArray(record.applications))next.applications=[{id:match.applicationId||record.applicationId||'',...Object.fromEntries(PERSONAL_FIELDS.filter(k=>record[k]!==undefined).map(k=>[k,record[k]]))}];
