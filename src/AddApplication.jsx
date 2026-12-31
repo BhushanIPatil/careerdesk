@@ -1,3 +1,4 @@
+import {showToast,notifyError} from './notifications';
 import {APPLICATION_STATUSES} from './company-options';
 import React,{useEffect,useRef,useState} from 'react';
 import {Check,ChevronLeft,ChevronRight,LoaderCircle,Plus,Search} from 'lucide-react';
@@ -15,7 +16,7 @@ export default function AddApplication({onSave,onCancel}){
   const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(1);
   const [rows,setRows]=useState([]),[total,setTotal]=useState(0),[loading,setLoading]=useState(true),[searchError,setSearchError]=useState('');
   const [company,setCompany]=useState(null),[creating,setCreating]=useState(false),[newRecord,setNewRecord]=useState(newCompany);
-  const [saving,setSaving]=useState(false),[error,setError]=useState('');
+  const [saving,setSaving]=useState(false);
   const applicationId=useRef(crypto.randomUUID());
   const statuses=APPLICATION_STATUSES;
   const [fields,setFields]=useState(()=>({role:'Software Engineer',status:statuses.find(s=>s.name==='Applied')?.name||statuses[0]?.name||'Applied',priority:'Normal',appliedDate:today(),followupDate:'',followup:'',notes:'',extra:{},methods:[]}));
@@ -25,20 +26,20 @@ export default function AddApplication({onSave,onCancel}){
     let active=true;setLoading(true);setSearchError('');setRows([]);
     loadDirectoryPage({search:query,sort:'name',today:today()},page,10).then(result=>{
       if(active){setRows(result.rows);setTotal(result.total);}
-    }).catch(e=>{if(active)setSearchError(e.message);}).finally(()=>{if(active)setLoading(false);});
+    }).catch(e=>{if(active){setSearchError(e.message);notifyError(e);}}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[query,page,creating,company]);
   const change=(key,value)=>setFields(previous=>({...previous,[key]:value}));
   async function submit(event){
-    event.preventDefault();setError('');
+    event.preventDefault();
     const base=creating?newRecord:company;
-    if(!base?.name.trim()){setError('Select a company or enter a new company name.');return;}
+    if(!base?.name.trim()){showToast('Select a company or enter a new company name.','warning');return;}
     const status=statuses.find(s=>s.name===fields.status);
-    if(!status){setError('Choose an application status.');return;}
+    if(!status){showToast('Choose an application status.','warning');return;}
     setSaving(true);
     try{
       await onSave({...newApplication({...base,name:base.name.trim(),careerEmails:creating?normalizeCareerEmails(base.careerEmails):base.careerEmails}),...fields,applicationId:applicationId.current,application_status_id:status.id});
-    }catch(e){setError(e.message||'Could not save the application.');setSaving(false);}
+    }catch(e){notifyError(e,'Could not save the application.');setSaving(false);}
   }
   return <section className="panel application-entry">
     <form onSubmit={submit}>
@@ -47,13 +48,13 @@ export default function AddApplication({onSave,onCancel}){
           {!creating&&!company&&<>
             <div className="search"><Search size={17}/><input aria-label="Find a company for your application" placeholder="Search companies…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
             {loading?<ListSkeleton count={5} label="Finding companies"/>:<>
-              {searchError?<p className="error-box" role="alert">{searchError}</p>:<>
-                <div className="application-company-options">{rows.map(row=><button type="button" key={row.id} onClick={()=>{setCompany(row);setError('');}}><strong>{row.name}</strong><small>{[row.website,row.city,row.country].filter(Boolean).join(' · ')||'Company details'}</small></button>)}</div>
+              {searchError?<p className="muted">Company search unavailable. Try another search.</p>:<>
+                <div className="application-company-options">{rows.map(row=><button type="button" key={row.id} onClick={()=>{setCompany(row);}}><strong>{row.name}</strong><small>{[row.website,row.city,row.country].filter(Boolean).join(' · ')||'Company details'}</small></button>)}</div>
                 {!rows.length&&<p className="muted">No companies found. You can add the company below.</p>}
                 {total>10&&<div className="application-company-pages"><button type="button" className="icon" aria-label="Previous company results" disabled={page===1} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={17}/></button><span>Page {page} of {Math.max(1,Math.ceil(total/10))}</span><button type="button" className="icon" aria-label="Next company results" disabled={page>=Math.ceil(total/10)} onClick={()=>setPage(p=>p+1)}><ChevronRight size={17}/></button></div>}
               </>}
             </>}
-            <button type="button" className="button secondary" onClick={()=>{setCreating(true);setNewRecord({...newRecord,name:search.trim()});setError('');}}><Plus size={16}/>Add a company</button>
+            <button type="button" className="button secondary" onClick={()=>{setCreating(true);setNewRecord({...newRecord,name:search.trim()});}}><Plus size={16}/>Add a company</button>
           </>}
           {company&&!creating&&<div className="application-selected-company"><div><strong>{company.name}</strong><small>{[company.website,company.city,company.country].filter(Boolean).join(' · ')}</small></div><button type="button" className="text-button" onClick={()=>setCompany(null)}>Change company</button></div>}
           {creating&&<>
@@ -72,7 +73,7 @@ export default function AddApplication({onSave,onCancel}){
           <ApplicationMethods value={fields.methods} onChange={value=>change('methods',value)} disabled={saving}/>
         </div>}
       </fieldset>
-      {error&&<p role="alert" className="error-box">{error}</p>}
+      
       <div className="application-entry-actions"><button type="button" className="button secondary" disabled={saving} onClick={onCancel}>Cancel</button><button className="button primary" disabled={saving||(!creating&&!company)}>{saving?<LoaderCircle size={16} className="spin"/>:<Check size={16}/>}Save application</button></div>
     </form>
   </section>;

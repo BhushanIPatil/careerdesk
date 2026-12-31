@@ -1,5 +1,6 @@
 import {uploadBatches, uploadRecords} from './uploads.js';
 import {prepareCompanyRecord} from './company-access.js';
+import {apiError} from './api-errors.js';
 
 export function createRepository(client,userId){
   let tail=Promise.resolve(),loading=null;
@@ -23,10 +24,10 @@ export function createRepository(client,userId){
   const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next;};
   function check(error){
     if(!error)return;
-    if(error.message?.includes('DATA_CONFLICT'))throw Error('This record changed on another device. Refresh the directory, reopen it, and review your unsaved changes before saving again.');
+    if(error.message?.includes('DATA_CONFLICT'))throw apiError({code:error.code,severity:'warning',message:'This record changed on another device. Refresh the directory, reopen it, and review your unsaved changes before saving again.'});
     if(['PGRST202','42P01','42703'].includes(error.code))throw Error('Database setup is missing. Apply all pending SQL migrations, including 202612180015_hardcoded_company_options.sql.');
     if(error.code==='57014')throw Error('The database timed out. Completed import batches remain saved. Refresh and retry the remaining records.');
-    throw Error(error.message||'Could not reach Supabase. Check your connection and try again.');
+    throw apiError(error,'Could not reach Supabase. Check your connection and try again.');
   }
   return {
     invalidateCache,

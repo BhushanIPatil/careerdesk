@@ -1,0 +1,32 @@
+name: careerdesk_app
+description: CareerDesk native mobile client for the existing Supabase workspace.
+publish_to: none
+version: 2.0.0+2
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.17.2
+  flutter_secure_storage: ^9.2.4
+  image_picker: ^1.2.1
+  file_picker: ^10.3.10
+  share_plus: ^10.1.4
+  cross_file: ^0.3.4
+  excel: ^4.0.6
+  csv: ^6.0.0
+  pdf: ^3.11.3
+  url_launcher: ^6.3.2
+  uuid: ^4.5.1
+  firebase_core: ^3.15.2
+  firebase_messaging: ^15.2.10
+  webview_flutter: ^4.14.1
+dev_dependencies:
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - assets/starter.xlsx
+    - assets/xlsx.full.min.js
+    - assets/SheetJS-LICENSE.txt

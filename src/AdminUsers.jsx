@@ -1,3 +1,4 @@
+import {showToast,notifyError} from './notifications';
 import React,{useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,Search} from 'lucide-react';
 import {supabase} from './supabase';
@@ -20,13 +21,13 @@ export default function AdminUsers({refreshToken}){
       const pages=Math.max(1,Math.ceil(data.total/pageSize));
       if(page>pages){setPage(pages);return;}
       setRows(data.rows);setTotal(data.total);
-    }).catch(e=>{if(active){setError(e.message);setRows([]);}}).finally(()=>{if(active)setLoading(false);});
+    }).catch(e=>{if(active){setError(e.message);notifyError(e);setRows([]);}}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[page,pageSize,query,refreshToken]);
   const pages=Math.max(1,Math.ceil(total/pageSize));
   return <section className="panel admin-users">
     <div className="table-toolbar"><div className="search"><Search size={17}/><input aria-label="Search users" placeholder="Search name, email, phone, or role…" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="muted">{total.toLocaleString()} users</span></div>
-    {error&&<p className="error-box" role="alert">{error}</p>}
+    {error&&<p className="muted">Unable to load users.</p>}
     {loading?<TableSkeleton columns={7} label="Loading users"/>:!error&&<>
       <div className="table-scroll"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>PHONE</th><th>ROLE</th><th>COMPANIES</th><th>JOINED</th><th>UPDATED</th></tr></thead><tbody>{rows.map(member=><tr key={member.id}><td><strong>{member.display_name}</strong></td><td>{member.email||'—'}</td><td>{member.phone||'—'}</td><td>{member.role_name}</td><td>{Number(member.company_count).toLocaleString()}</td><td>{new Date(member.created_at).toLocaleDateString()}</td><td>{new Date(member.updated_at).toLocaleDateString()}</td></tr>)}</tbody></table></div>
       {!rows.length&&<div className="empty">No matching users.</div>}

@@ -22,5 +22,5 @@ export function roleNavigation(context,isAdmin){
   if(module==='milestones')return canView(context,'projects');
   return canView(context,module)||hasPermission(context,`${module}.create`);
  });
- return [...dashboards,...pages,...(!context?.isEmployee&&!context?.isClient?[['pipeline','Applications',Columns3]]:[]),['members','My Profile',UserRound]];
+ return [...dashboards,...pages,['members','My Profile',UserRound]];
 }

@@ -1,19 +1,24 @@
 # Project workspace
 
-Project workspace is separate from Companies, applications, contacts and references. Its modules have separate sidebar pages and use their own `work_*` tables and permission system. Existing CareerDesk records and role assignments are retained.
+Project workspace has separate business tables and sidebar pages for projects, clients, and related records. Companies and Projects share the same role catalog and user assignments.
 
 ## Setup
 
-1. Apply all pending Supabase migrations, including `202612180013_project_workspace.sql` (and migration 012 if still pending). No existing company data is migrated into projects.
+1. Apply all pending Supabase migrations, including `202612180019_unified_roles.sql` after migrations 013–018. The unified-role migration retains all existing role assignments and migrates role references to the shared catalog.
 2. Deploy the `workspace-users` Edge Function from `supabase/functions/workspace-users/index.ts`. Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to hosted Edge Functions. The service key must never be added to a `VITE_*` variable or browser code.
 3. Sign in using an existing account with the original Admin profile role. This account automatically has workspace administration access. In Users, assign workspace roles to existing users or register new users.
-4. Configure Preferences and Roles & permissions before inviting the team to use projects.
+4. Enable the Phone provider in Supabase Authentication for hosted projects (with phone confirmations enabled). Administrators can register users with an email address, a mobile number including its country code, or both, along with a password. Confirm the contact details belong to the user before registering them. Users can sign in with their registered email address or mobile number.
+5. Configure Preferences and Roles & permissions before inviting the team to use projects.
 
 The function configuration disables the gateway's legacy JWT verification because the function verifies the bearer token itself through Supabase Auth. Missing/invalid authentication and missing user-management permissions are rejected before the service client is used.
 
 Self-registration for the existing Companies module is retained. A self-registered account receives no project-workspace role automatically. Project users are registered by an administrator; the administrator supplies the password and communicates credentials securely. Passwords are neither stored in workspace tables nor returned by the registration function. Admins can also update user names/phone numbers, set passwords, and change multiple role assignments.
 
 ## Roles and permissions
+
+`roles` is the role catalog. `role_permissions` contains the permission set and metadata for each catalog role. `work_user_roles` references `profiles.id` and `roles.id` and allows multiple roles per user. `profiles.role_id` records the primary assigned role, which is synchronized with the user's memberships. Authorization checks all memberships. Register User, Assign Roles and Roles & permissions use the same catalog.
+
+The migration renames `work_roles` to `role_permissions`, maps existing workspace roles to shared role IDs by matching names, and copies existing profile roles into the membership table. Existing roles with matching names acquire the configured permissions of that shared role. Ambiguous duplicate names must be resolved before applying the migration.
 
 - Admin has full workspace access and can also introduce projects as an employee.
 - Employee initially accesses their introduced/assigned projects, leads, clients, related requests/invoices, and personal earnings.
@@ -23,7 +28,7 @@ Self-registration for the existing Companies module is retained. A self-register
 - View/edit/delete permissions distinguish own or assigned records from all records. Create, project assignment, progress updates, commission payment management, user management, role management and preference management are separate permissions. Actions also require visibility of the affected record/project.
 - System role names/types are retained. Admin roles always have full access; their permission checklist is not restrictive. System roles cannot be deleted, and a workspace admin cannot remove their own last Admin role.
 
-Workspace tables have RLS enabled and no direct browser read/write privileges. Authenticated RPCs enforce permissions and data scope. People returned to ordinary users are limited to themselves and people connected to their visible projects. Admins/delegated user managers can see the user directory; project assigners can select staff. Original Companies permissions are unaffected by workspace permissions.
+Workspace business tables, role permissions and memberships have RLS enabled and no direct browser read/write privileges. Authenticated RPCs enforce permissions and data scope. People returned to ordinary users are limited to themselves and people connected to their visible projects. Admins/delegated user managers can see the user directory; project assigners can select staff. Company administration and project permissions use the same assigned roles, and existing company ownership rules remain in effect.
 
 ## Role dashboards
 
